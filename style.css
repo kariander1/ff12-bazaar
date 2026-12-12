@@ -328,3 +328,14 @@ main .rg { color: var(--gold); }
 #readyBadge { background: var(--green); color: #0d2a1a; }
 :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { #sheet { animation: none; } }
+
+/* hunts: probably out there now */
+.now { margin: 4px 0 6px; }
+.now h2 { margin-top: 12px; }
+.progline { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 10px 12px; margin-bottom: 8px; border: 1.5px dashed var(--stone); border-radius: 12px; color: var(--ink); font-size: 15px; }
+.progline small { color: var(--ink2); }
+.progline .lnk { flex: none; color: var(--gold); font-weight: 700; }
+.row .s.req { white-space: normal; color: var(--sky); font-size: 13px; margin-top: 2px; }
+.spoil.on { outline: 2px solid var(--gold2); }
+.spoil.on .pct { color: var(--gold2); }

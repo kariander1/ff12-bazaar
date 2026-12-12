@@ -430,6 +430,70 @@ function resultRow(it) {
   if (it.kind === "enemy") return enemyRow(it.key);
   return itemRow(it.key);
 }
+/* ---------- story progress: guessed from your own records, so Hunts can say what's out there now ---------- */
+// Stage at which each area first opens up (story order, from the wiki's story summary + world layout).
+const STAGES = [
+  ["", []],
+  ["Rabanastre and the Dalmasca deserts", ["Rabanastre", "Lowtown", "Dalmasca Estersand", "Dalmasca Westersand", "Giza Plains (Dry)"]],
+  ["Royal Palace and Garamsythe Waterway", ["Royal Palace of Rabanastre", "Garamsythe Waterway"]],
+  ["Nalbina Dungeons and Barheim Passage", ["Nalbina Dungeons", "Nalbina Fortress", "Barheim Passage"]],
+  ["Bhujerba and Lhusu Mines", ["Bhujerba", "Lhusu Mines", "Skyferry"]],
+  ["Leviathan", ["Dreadnought Leviathan"]],
+  ["The sandseas and Tomb of Raithwall", ["Nalbina Town", "Ogir-Yensa Sandsea", "Nam-Yensa Sandsea", "Tomb of Raithwall"]],
+  ["Shiva and Giza in the rains", ["Light Cruiser Shiva", "Giza Plains (Rains)"]],
+  ["Ozmone, Jahara, Golmore and Eruyt", ["Ozmone Plain", "Jahara", "Golmore Jungle", "Eruyt Village"]],
+  ["Henne Mines, Paramina Rift and Mt Bur-Omisace", ["Henne Mines", "Paramina Rift", "Mt Bur-Omisace", "Stilshrine of Miriam", "Zertinan Caverns"]],
+  ["Mosphoran Highwaste to Archades and Draklor", ["Mosphoran Highwaste", "The Salikawood", "Phon Coast", "Tchita Uplands", "Sochen Cave Palace", "Old Archades", "Archades", "Draklor Laboratory"]],
+  ["Balfonheim, the Feywood and the Great Crystal", ["Balfonheim Port", "Cerobi Steppe", "The Feywood", "Ancient City of Giruvegan", "The Great Crystal", "Nabreus Deadlands"]],
+  ["Ridorana and the Pharos", ["Ridorana Cataract", "Pharos at Ridorana", "Necrohol of Nabudis"]],
+  ["Endgame", ["Pharos – Subterra", "Pharos - Subterra", "Sky Fortress Bahamut"]],
+];
+const HUNT_CLUB = 10;                   // Hunt Club opens after the Draklor Laboratory events
+const AREA_STAGE = AREAS.map(a => { const k = nkey(a.n); const i = STAGES.findIndex(([, l]) => l.some(n => nkey(n) === k)); return i > 0 ? i : 13; });
+const LOOT_AREAS = {};                  // loot -> Set(area index) of the enemies that give it
+for (const ek in DROPS) { const d = enemyData(ENEMY_BY[ek] || ek); if (!d) continue;
+  for (const [loot] of DROPS[ek]) for (const [ai] of d.l) (LOOT_AREAS[loot] ||= new Set()).add(ai); }
+function progress() {
+  const why = [], seen = new Set();     // seen = areas you've certainly been to
+  let auto = 0;
+  const bump = (st, txt) => { if (st > auto) { auto = st; why.length = 0; } if (st === auto && why.length < 3 && !why.includes(txt)) why.push(txt); };
+  for (const e of S.log) {
+    if (e.t === "sell" && LOOT_AREAS[e.loot]) {
+      const as = [...LOOT_AREAS[e.loot]];
+      if (as.length === 1) seen.add(as[0]);
+      bump(Math.min(...as.map(ai => AREA_STAGE[ai])), e.loot);
+    } else if (e.t === "hunt") {
+      const r = rareOf(e.n); if (!r) continue;
+      for (const [ai] of r.l) seen.add(ai);
+      bump(Math.min(...r.l.map(([ai]) => AREA_STAGE[ai])), e.n);
+    }
+  }
+  for (const ai of seen) if (AREA_STAGE[ai] > auto) auto = AREA_STAGE[ai];
+  const set = [...S.log].reverse().find(e => e.t === "prog");
+  const stage = set ? set.s : Math.max(auto, 1);
+  const club = stage >= HUNT_CLUB || RARE.some(r => r.tro && isHunted(r.n));
+  return { stage, auto, manual: !!set, why, seen, club };
+}
+const rareStage = r => Math.max(Math.min(...r.l.map(([ai]) => AREA_STAGE[ai])), /during the Rains/i.test(r.req) ? 7 : 0);
+function outThere(P) {
+  return RARE.filter(r => !isHunted(r.n) && (!r.tro || P.club) && rareStage(r) <= P.stage)
+    .map(r => ({ r, been: r.l.some(([ai]) => P.seen.has(ai)), st: rareStage(r) }))
+    .sort((a, b) => b.been - a.been || a.st - b.st || a.r.num - b.r.num);
+}
+function showProgress() {
+  const P = progress();
+  openSheet(`<h3>Where are you in the story?</h3>
+    <div class="sub">${P.manual ? "Set by you." : `Guessed from ${P.why.length ? esc(P.why.join(", ")) : "nothing yet"} – no need to set it.`}</div>
+    <p class="hint">Pick the furthest part you've reached. Hunts then lists rare game whose areas are open by then. Anything you sell or hunt later moves the guess forward automatically.</p>
+    <div class="spoils">${STAGES.slice(1).map(([lbl], i) => `<button class="spoil${i + 1 === P.stage ? " on" : ""}" data-stage="${i + 1}"><span class="pct">${i + 1 === P.stage ? "✓" : i + 1}</span><span class="sn">${esc(lbl)}${i + 1 === HUNT_CLUB ? " · Hunt Club opens" : ""}</span></button>`).join("")}</div>
+    ${P.manual ? `<div class="actions"><button class="btn" data-stage="auto">Go back to automatic</button></div>` : ""}`);
+  $("#sheet").onclick = ev => {
+    const t = ev.target.closest("[data-stage]"); if (!t) return;
+    removeEntries(S.log.filter(e => e.t === "prog").map(e => e.id));
+    if (t.dataset.stage !== "auto") push({ t: "prog", s: +t.dataset.stage }); else save();
+    closeSheet(); render();
+  };
+}
 let huntFilter = "todo";
 function renderHunts() {
   const el = $("#view-hunts"), q = norm($("#hq") ? $("#hq").value : "");
@@ -443,10 +507,20 @@ function renderHunts() {
       <div class="s">${esc(r.loc)}</div></span></button>`;
   }).join("");
   const keepQ = $("#hq") ? $("#hq").value : "";
+  const P = progress(), now = huntFilter === "todo" && !q ? outThere(P) : [];
+  const nowRows = now.map(({ r, been }) => { const url = enemyImg(r.n);
+    return `<button class="row" data-enemy="${esc(r.n)}"><span class="kind">${url ? `<img class="ico round" src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "👾"}</span>
+      <span class="main"><div class="t">${esc(r.n)} <span class="rg">${stars(r.rk)}${r.tro ? " 🏆" : ""}</span></div>
+      <div class="s">${been ? "✓ been there · " : ""}${esc(r.loc)}</div><div class="s req">${esc(r.req)}</div></span></button>`; }).join("");
+  const nowBox = huntFilter === "todo" && !q ? `<div class="now"><h2>Probably out there now</h2>
+    <button class="progline" data-prog="1"><span>Story: <b>${esc(STAGES[P.stage][0])}</b>${P.manual ? "" : ` <small>· guessed from ${P.why.length ? esc(P.why.join(", ")) : "your records"}</small>`}</span><span class="lnk">Change</span></button>
+    ${nowRows || `<p class="hint">Every rare game in the areas you've reached is hunted. Nice.</p>`}
+    ${P.club ? "" : `<p class="hint">🏆 Trophy game shows up here once you reach Draklor Laboratory and join the Hunt Club at Phon Coast.</p>`}</div>
+    <h2>All rare game not hunted yet</h2>` : "";
   el.innerHTML = `<p class="hint"><b>${done}/${RARE.length}</b> rare game hunted · 🏆 <b>${troDone}/${tro.length}</b> trophy game</p>
     <div class="chips" id="huntChips">${[["todo", "Not hunted"], ["all", "All"], ["trophy", "🏆 Trophy"], ["done", "✓ Hunted"]].map(([k, l]) => `<button data-hf="${k}" class="${huntFilter === k ? "on" : ""}">${l}</button>`).join("")}</div>
     <input id="hq" type="search" placeholder="Filter by name or place…" autocomplete="off" spellcheck="false" value="${esc(keepQ)}">
-    ${rows || `<p class="hint">Nothing here.</p>`}
+    ${nowBox}${rows || `<p class="hint">Nothing here.</p>`}
     <p class="hint">Tap one to see how it appears, its zone map, and to mark it hunted. ★ = rare game, 🏆 = trophy rare game (Hunt Club sidequest). Data: Final Fantasy Wiki.</p>`;
   const hq = $("#hq"); hq.oninput = () => { const pos = hq.selectionStart; renderHunts(); const n = $("#hq"); n.focus(); n.setSelectionRange(pos, pos); };
 }
@@ -530,6 +604,7 @@ function renderLog() {
     if (e.t === "sell") txt = `Sold <b>${e.q}× ${esc(e.loot)}</b>`;
     else if (e.t === "buy") txt = `Bought <b>${esc(REC_BY[e.r]?.n || e.r)}</b> (${esc(REC_BY[e.r]?.c || "")})`;
     else if (e.t === "hunt") txt = `Hunted <b>${esc(e.n)}</b> 🎯`;
+    else if (e.t === "prog") txt = `Story progress set: <b>${esc((STAGES[e.s] || [""])[0])}</b>`;
     else txt = `Seen in bazaar: <b>${esc(REC_BY[e.r]?.n || e.r)}</b>`;
     const fx = G.effects[i] || [];
     const extra = fx.length ? `<div class="s c-safe">Unlocked: ${fx.map(r => esc(r.n)).join(", ")}</div>` : "";
@@ -725,6 +800,7 @@ document.addEventListener("click", ev => {
     $("#searchBar").hidden = view !== "find"; render(); window.scrollTo(0, 0); }
   else if (t.dataset.pic) showPic(t.dataset.pic);
   else if (t.dataset.hf) { huntFilter = t.dataset.hf; renderHunts(); }
+  else if (t.dataset.prog) showProgress();
   else if (t.dataset.f) { filter = t.dataset.f; document.querySelectorAll("#chips button").forEach(b => b.classList.toggle("on", b === t)); render(); }
   else if (t.dataset.del !== undefined) {
     const i = +t.dataset.del, e = S.log[i];
