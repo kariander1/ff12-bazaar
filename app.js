@@ -170,20 +170,29 @@ function recipeRow(r) {
     + (r.rep ? `<span class="badge b-rep">Repeat${G.bought.get(r.id) ? " · bought ×" + G.bought.get(r.id) : ""}</span>` : "")
     + (starred(r) ? `<span class="b-star">★</span>` : "");
   return `<button class="row" data-rec="${r.id}">
-    <span class="kind">${catIcon(r.cat)}</span>
-    <span class="main"><div class="t">${esc(r.n)}${badges}</div><div class="s">${esc(r.c)}</div>
+    <span class="kind">${icon(r.items[0][2])}</span>
+    <span class="main"><div class="t">${esc(r.n)}${badges}</div><div class="s">${itemsHtml(r)}</div>
       ${bought ? "" : `<div class="bar ${p >= 1 ? "full" : ""}"><i style="width:${Math.round(p * 100)}%"></i></div>`}</span>
     <span class="side">${gil(r.cost)}</span>
   </button>`;
 }
-function catIcon(c) {
-  if (/Armor|Shield/.test(c)) return "🛡️";
-  if (/Accessor/.test(c)) return "💍";
-  if (c === "Items") return "🧪";
-  if (c === "Loot") return "💎";
-  if (c === "Key Items") return "🗝️";
-  if (/Bow|Crossbow|Gun|Bomb/.test(c)) return "🏹";
-  return "⚔️";
+/* In-game equipment-type icons (Final Fantasy Wiki). */
+const icon = (k, cls = "ico") => window.ICONS[k] ? `<img class="${cls}" src="${window.ICONS[k]}" alt="" referrerpolicy="no-referrer">` : "";
+const itemsHtml = r => r.items.map(([n, q, k]) => `<span class="it">${icon(k, "ico sm")}${esc(n)}${q > 1 ? ` ×${q}` : ""}</span>`).join(", ");
+const CAT_ICON = {};
+for (const r of RECIPES) CAT_ICON[r.cat] ||= r.items[0][2];
+CAT_ICON["Heavy Armor and Shields"] = "Armor";
+function catIcon(c) { return icon(CAT_ICON[c]); }
+
+/* Enemy pictures for the "where to get it" list. Names keep their notes, lookups drop them. */
+function enemyCards(text) {
+  const parts = text.split(/[;,]\s*/).map(s => s.trim()).filter(Boolean);
+  return `<div class="enemies">` + parts.map(p => {
+    const key = p.replace(/\[.*?\]/g, "").replace(/\s*\(.*?\)/g, "").trim();
+    const url = window.ENEMY_IMG[key];
+    return `<a class="enemy" href="https://finalfantasy.fandom.com/wiki/Special:Search?query=${encodeURIComponent(key + " Final Fantasy XII")}" target="_blank" rel="noopener">
+      ${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="noimg">?</span>`}<span>${esc(p)}</span></a>`;
+  }).join("") + `</div>`;
 }
 
 /* ---------- views ---------- */
@@ -286,7 +295,8 @@ function showLoot(name) {
     }).join("");
   }
   const src = Object.entries(l.src || {});
-  if (src.length) h += `<h2>Where to get it</h2>` + src.map(([k, v]) => `<p class="src"><b>${srcNames[k]}:</b> ${esc(v)}</p>`).join("");
+  if (src.length) h += `<h2>Where to get it</h2>` + src.map(([k, v]) =>
+    k === "reward" ? `<p class="src"><b>${srcNames[k]}:</b> ${esc(v)}</p>` : `<p class="src"><b>${srcNames[k]}</b></p>${enemyCards(v)}`).join("");
   openSheet(h);
   const qty = $("#qty");
   $("#sheet").onclick = ev => {
@@ -302,7 +312,8 @@ function showRecipe(id) {
   const r = REC_BY[id];
   const ready = isReady(r), bought = isBought(r);
   const status = bought ? `<span class="badge b-bought">Bought</span>` : ready ? `<span class="badge b-ready">Ready to buy</span>` : "";
-  let h = `<h3>${esc(r.n)}${status}</h3><div class="sub">${catIcon(r.cat)} ${esc(r.cat)} · gives <b>${esc(r.c)}</b> · ${gil(r.cost)}${r.rep ? ` · <span class="badge b-rep">Repeatable</span>` : ""}</div>`;
+  let h = `<h3>${esc(r.n)}${status}</h3><div class="sub">${esc(r.cat)} · ${gil(r.cost)}${r.rep ? ` · <span class="badge b-rep">Repeatable</span>` : ""}</div>
+    <div class="gives">${r.items.map(([n, q, k]) => `<div>${icon(k)}<b>${esc(n)}</b>${q > 1 ? ` ×${q}` : ""}</div>`).join("")}</div>`;
   h += `<div class="box">` + r.ing.map(([n, a]) => {
     const c = G.c(n), ok = c >= a || ready;
     return `<button class="ing" data-loot="${esc(n)}"><span class="nm">${esc(n)}</span><span class="am ${ok ? "ok" : ""}">${ready ? "✓" : `${Math.min(c, a)}/${a}`}</span></button>`;
