@@ -175,3 +175,10 @@ textarea { width: 100%; min-height: 120px; background: var(--bg); color: var(--t
 .enemyTop img { width: 110px; height: 110px; object-fit: contain; background: #0003; border-radius: 10px; flex: none; }
 a.btn { text-decoration: none; color: inherit; text-align: center; }
 .ico.round { width: 28px; height: 28px; border-radius: 6px; background: #0003; }
+
+/* sync */
+#syncState { font-size: 15px; margin-left: auto; margin-right: 4px; opacity: .85; }
+#syncState.bad { color: #ff8a7a; opacity: 1; }
+#tokIn { width: 100%; padding: 12px 14px; font-size: 16px; border-radius: var(--r); border: 1px solid var(--line);
+  background: var(--panel2); color: var(--text); margin: 6px 0; }
+ol.steps { padding-left: 20px; line-height: 1.5; } ol.steps a { color: var(--gold2); }

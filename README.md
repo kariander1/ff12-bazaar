@@ -12,6 +12,8 @@ unlocks in the Bazaar.
   tap an enemy to see where it lives and what it drops, or a loot/item to see which chests hold it.
   "Open map" shows the zone's picture from the Steam *Maps and Chests Guide* by Tirpitz721
   (chest numbers match).
+- **Sync across devices** (☰ → ☁️ Sync): records are merged through a private GitHub Gist on your
+  account, using a token limited to gists that you paste once on each device.
 - Works offline once opened; data stays in your browser. Export/import backups from the ☰ menu.
 
 Data: [Final Fantasy Wiki](https://finalfantasy.fandom.com/wiki/Bazaar_(Final_Fantasy_XII)) (CC-BY-SA),

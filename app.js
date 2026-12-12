@@ -30,11 +30,24 @@ const KEEP = {
 /* ---------- storage ---------- */
 let S = load();
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.log)) return { stars: [], ...s }; }
+  let st = { log: [], stars: [], backupAt: 0 };
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.log)) st = { stars: [], ...s }; }
   catch (e) {}
-  return { log: [], stars: [], backupAt: 0 };
+  st.del ||= []; st.starsAt ||= 0;
+  for (const e of st.log) e.id ||= entryId(e);
+  return st;
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(S)); G = replay(S.log); }
+/* Every entry has a stable id so devices can merge logs; deletions are kept as tombstones. */
+function entryId(e) {
+  const str = [e.t, e.loot, e.q, e.r].join("|"); let h = 0;
+  for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return e.ts.toString(36) + "-" + (h >>> 0).toString(36);
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); G = replay(S.log); if (window.syncSoon) syncSoon(); }
+function removeEntries(ids) {
+  const gone = new Set(ids); S.del = [...new Set([...S.del, ...ids])];
+  S.log = S.log.filter(e => !gone.has(e.id)); save(); render();
+}
 
 /* ---------- replay ---------- */
 let G = replay(S.log);
@@ -480,7 +493,7 @@ function showRecipe(id) {
   openSheet(h);
   $("#sheet").onclick = ev => {
     const t = ev.target.closest("button"); if (!t) return;
-    if (t.id === "starBtn") { S.stars = starred(r) ? S.stars.filter(x => x !== r.id) : [...S.stars, r.id]; save(); render(); showRecipe(id); }
+    if (t.id === "starBtn") { S.stars = starred(r) ? S.stars.filter(x => x !== r.id) : [...S.stars, r.id]; S.starsAt = Date.now(); save(); render(); showRecipe(id); }
     else if (t.id === "buyBtn") confirmBuy(r);
     else if (t.id === "seenBtn") { push({ t: "seen", r: r.id }); toast(`Marked ${r.n} as listed`); showRecipe(id); }
   };
@@ -506,7 +519,7 @@ function confirmBuy(r) {
 }
 
 /* ---------- actions ---------- */
-function push(e) { S.log.push({ ...e, ts: Date.now() }); save(); render(); }
+function push(e) { const x = { ...e, ts: Date.now() }; x.id = entryId(x) + Math.random().toString(36).slice(2, 5); S.log.push(x); save(); render(); }
 function sell(name, q) {
   push({ t: "sell", loot: name, q });
   const fx = G.effects[S.log.length - 1] || [];
@@ -519,7 +532,7 @@ function toast(msg, undo) {
   const t = $("#toast");
   t.innerHTML = `<span class="m">${esc(msg)}</span>` + (undo ? `<button id="undo">Undo</button>` : "");
   t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 5000);
-  if (undo) $("#undo").onclick = () => { S.log.pop(); save(); render(); t.hidden = true; };
+  if (undo) $("#undo").onclick = () => { const last = S.log[S.log.length - 1]; if (last) removeEntries([last.id]); t.hidden = true; };
 }
 
 /* ---------- backup ---------- */
@@ -529,7 +542,10 @@ function importJSON(text) {
   let d; try { d = JSON.parse(text); } catch (e) { alert("That isn't valid backup JSON."); return; }
   if (!d || !Array.isArray(d.log)) { alert("No log found in that backup."); return; }
   if (!confirm(`Replace current data (${S.log.length} entries) with the backup (${d.log.length} entries)?`)) return;
-  S = { log: d.log, stars: d.stars || [], backupAt: Date.now() }; save(); render(); closeSheet(); toast("Backup restored");
+  const incoming = d.log.map(e => ({ ...e, id: e.id || entryId(e) })), keep = new Set(incoming.map(e => e.id));
+  S.del = [...new Set([...S.del, ...S.log.filter(e => !keep.has(e.id)).map(e => e.id)])].filter(id => !keep.has(id));
+  S.log = incoming; S.stars = d.stars || []; S.starsAt = Date.now(); S.backupAt = Date.now();
+  save(); render(); closeSheet(); toast("Backup restored");
 }
 function menuAction(a) {
   $("#menu").hidden = true;
@@ -552,8 +568,10 @@ function menuAction(a) {
       if (t.id === "doPaste") importJSON($("#pasteBox").value);
     };
   } else if (a === "reset") {
-    if (confirm("Delete ALL sales and purchases from this browser? (Export a backup first if unsure.)")) { S = { log: [], stars: [], backupAt: 0 }; save(); render(); }
+    if (confirm(`Delete ALL sales and purchases${SYNC.token ? " on every synced device" : " from this browser"}? (Export a backup first if unsure.)`)) {
+      S.stars = []; S.starsAt = Date.now(); removeEntries(S.log.map(e => e.id)); }
   } else if (a === "help") showHelp();
+  else if (a === "sync") showSync();
 }
 function showHelp() {
   openSheet(`<div class="help"><h3>How the Bazaar works</h3>
@@ -563,7 +581,7 @@ function showHelp() {
   <h4>The "use loot twice" trick</h4><p>Recipes that share loot read the same count. Unlock all of them <i>before</i> buying any, and one batch of loot pays for all of them (e.g. 3 Gemsteel unlocks both Tournesol and Kumbha). This app warns you before a purchase that would waste progress.</p>
   <h4>Repeatable items</h4><p>Gemsteel, High Arcana, potion packs etc. can be bought again, but selling 2 sets doesn't give 2 copies – sell one set, buy, repeat.</p>
   <h4>Colours</h4><ul><li><b class="c-need">Amber</b> – sell this many more to progress a recipe.</li><li><b class="c-safe">Green</b> – safe to sell, it's just gil.</li><li><b class="c-cycle">Blue</b> – buy the unlocked repeatable item before selling more.</li><li><b class="c-keep">Red</b> – keep (quest item).</li></ul>
-  <p class="hint">Data: Final Fantasy Wiki (CC-BY-SA), Zodiac Age bazaar and loot tables. Your records are stored only in this browser – export backups from the ☰ menu.</p></div>`);
+  <p class="hint">Data: Final Fantasy Wiki (CC-BY-SA), Zodiac Age bazaar and loot tables. Your records are stored in this browser, and in a private GitHub Gist if you turn on ☁️ Sync in the ☰ menu.</p></div>`);
   $("#sheet").onclick = null;
 }
 
@@ -583,7 +601,7 @@ document.addEventListener("click", ev => {
   else if (t.dataset.f) { filter = t.dataset.f; document.querySelectorAll("#chips button").forEach(b => b.classList.toggle("on", b === t)); render(); }
   else if (t.dataset.del !== undefined) {
     const i = +t.dataset.del, e = S.log[i];
-    if (confirm("Delete this entry?" + (e.t === "sell" ? ` (Sold ${e.q}× ${e.loot})` : ""))) { S.log.splice(i, 1); save(); render(); }
+    if (confirm("Delete this entry?" + (e.t === "sell" ? ` (Sold ${e.q}× ${e.loot})` : ""))) removeEntries([e.id]);
   }
   else if (t.id === "menuBtn") $("#menu").hidden = !$("#menu").hidden;
   else if (t.dataset.a) menuAction(t.dataset.a);
@@ -599,3 +617,102 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet()
 window.addEventListener("storage", e => { if (e.key === KEY) { S = load(); G = replay(S.log); render(); } });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 render();
+
+/* ---------- sync across devices: a private GitHub Gist ---------- */
+const SYNC_KEY = "ff12bazaar.sync", GIST_FILE = "ff12-bazaar.json", GIST_DESC = "FF12 Bazaar tracker sync (ff12-bazaar app)";
+let SYNC = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })();
+const saveSync = () => localStorage.setItem(SYNC_KEY, JSON.stringify(SYNC));
+let syncBusy = false, syncAgain = false, syncTimer = null, syncErr = "";
+function mergeState(a, b) {
+  const del = new Set([...(a.del || []), ...(b.del || [])]), by = new Map();
+  for (const e of [...(a.log || []), ...(b.log || [])]) { const id = e.id || entryId(e); if (!del.has(id) && !by.has(id)) by.set(id, { ...e, id }); }
+  const log = [...by.values()].sort((x, y) => x.ts - y.ts || (x.id < y.id ? -1 : 1));
+  const sa = a.starsAt || 0, sb = b.starsAt || 0;
+  return { log, del: [...del], stars: sb > sa ? (b.stars || []) : (a.stars || []), starsAt: Math.max(sa, sb) };
+}
+const sig = st => JSON.stringify([st.log.map(e => e.id), [...st.del].sort(), st.stars, st.starsAt]);
+async function gh(path, opt = {}) {
+  const r = await fetch("https://api.github.com" + path, { ...opt, headers: { Authorization: "Bearer " + SYNC.token,
+    Accept: "application/vnd.github+json", "Content-Type": "application/json" } });
+  if (r.status === 401) throw new Error("GitHub rejected the token (expired or revoked?)");
+  if (r.status === 404 && path.startsWith("/gists/")) throw Object.assign(new Error("gist gone"), { gone: true });
+  if (!r.ok) throw new Error(`GitHub error ${r.status}`);
+  return r.json();
+}
+async function findOrCreateGist() {
+  for (let page = 1; page <= 5; page++) {
+    const list = await gh(`/gists?per_page=100&page=${page}`);
+    const hit = list.find(g => g.files && g.files[GIST_FILE]);
+    if (hit) return hit.id;
+    if (list.length < 100) break;
+  }
+  const body = JSON.stringify({ app: "ff12-bazaar", log: [], del: [], stars: [], starsAt: 0 });
+  const g = await gh("/gists", { method: "POST", body: JSON.stringify({ description: GIST_DESC, public: false, files: { [GIST_FILE]: { content: body } } }) });
+  return g.id;
+}
+async function syncNow() {
+  if (!SYNC.token) return;
+  if (syncBusy) { syncAgain = true; return; }
+  syncBusy = true; syncErr = ""; syncShow();
+  try {
+    if (!SYNC.gist) { SYNC.gist = await findOrCreateGist(); saveSync(); }
+    let g;
+    try { g = await gh("/gists/" + SYNC.gist); }
+    catch (e) { if (!e.gone) throw e; SYNC.gist = await findOrCreateGist(); saveSync(); g = await gh("/gists/" + SYNC.gist); }
+    const f = g.files[GIST_FILE];
+    let remote = { log: [], del: [], stars: [], starsAt: 0 };
+    if (f) { const txt = f.truncated ? await (await fetch(f.raw_url)).text() : f.content; try { remote = JSON.parse(txt) || remote; } catch (e) {} }
+    const merged = mergeState(S, remote);
+    if (sig(merged) !== sig({ del: [], starsAt: 0, stars: [], ...S })) {
+      Object.assign(S, merged); localStorage.setItem(KEY, JSON.stringify(S)); G = replay(S.log); render();
+    }
+    if (sig(merged) !== sig({ log: [], del: [], stars: [], starsAt: 0, ...remote })) {
+      await gh("/gists/" + SYNC.gist, { method: "PATCH", body: JSON.stringify({ files: { [GIST_FILE]: {
+        content: JSON.stringify({ app: "ff12-bazaar", v: 2, updated: new Date().toISOString(), ...merged }) } } }) });
+    }
+    SYNC.at = Date.now(); saveSync();
+  } catch (e) { syncErr = e.message || String(e); }
+  syncBusy = false; syncShow();
+  if (syncAgain) { syncAgain = false; syncNow(); }
+}
+window.syncSoon = () => { if (!SYNC.token) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1500); };
+function syncShow() {
+  const el = $("#syncState"); if (!el) return;
+  el.hidden = !SYNC.token;
+  el.textContent = syncBusy ? "☁️…" : syncErr ? "☁️⚠" : "☁️✓";
+  el.title = syncBusy ? "Syncing…" : syncErr ? "Sync problem: " + syncErr : "Synced";
+  el.classList.toggle("bad", !!syncErr && !syncBusy);
+  if (!$("#sheet").hidden && $("#syncSheet")) showSync(true);
+}
+function showSync(refresh) {
+  const ago = SYNC.at ? new Date(SYNC.at).toLocaleString() : "never";
+  const h = SYNC.token ? `<div id="syncSheet"><h3>☁️ Sync across devices</h3>
+    <p>${syncBusy ? "Syncing…" : syncErr ? `<b class="c-keep">Problem:</b> ${esc(syncErr)}` : `<b class="c-safe">On.</b> Last synced ${esc(ago)}.`}</p>
+    <p class="hint">Your records are kept in a private gist on your GitHub account and merged automatically when the app opens and after each change. Entries added on two devices offline are both kept.</p>
+    <div class="actions"><button class="btn primary" id="syncGo">Sync now</button>
+    ${SYNC.gist ? `<a class="btn" href="https://gist.github.com/${esc(SYNC.gist)}" target="_blank" rel="noopener">View gist</a>` : ""}</div>
+    <div class="actions"><button class="btn" id="syncOff">Turn off on this device</button></div></div>`
+  : `<div id="syncSheet"><h3>☁️ Sync across devices</h3>
+    <p>Keep your sales in sync between phone, tablet and PC using a private GitHub Gist.</p>
+    <ol class="steps"><li>Open <a href="https://github.com/settings/tokens/new?scopes=gist&description=FF12%20Bazaar%20sync" target="_blank" rel="noopener">this GitHub page</a> (signed in). It creates a token that can only touch your gists.</li>
+    <li>Set <b>Expiration</b> as you like (e.g. 1 year), scroll down, tap <b>Generate token</b>, and copy it.</li>
+    <li>Paste it below and tap Connect. Do the same on each device – or use the same token.</li></ol>
+    <input id="tokIn" type="password" placeholder="ghp_…" autocomplete="off" spellcheck="false">
+    <div class="actions"><button class="btn primary" id="syncOn">Connect</button></div>
+    <p class="hint">The token is stored only in this browser and sent only to api.github.com. Your current records on this device are merged with what's already synced – nothing is lost.</p></div>`;
+  if (refresh) { $("#syncSheet").outerHTML = h; return; }
+  openSheet(h);
+  $("#sheet").onclick = async ev => {
+    const t = ev.target.closest("button"); if (!t) return;
+    if (t.id === "syncGo") syncNow();
+    else if (t.id === "syncOff") { if (confirm("Stop syncing on this device? Your records stay here and in the gist.")) { SYNC = {}; saveSync(); syncErr = ""; syncShow(); showSync(true); } }
+    else if (t.id === "syncOn") {
+      const tok = $("#tokIn").value.trim(); if (!tok) return;
+      SYNC = { token: tok }; saveSync(); await syncNow();
+      if (syncErr) { const err = syncErr; SYNC = {}; saveSync(); syncErr = ""; syncShow(); showSync(true); alert("Couldn't connect: " + err); }
+      else toast("Sync is on ☁️");
+    }
+  };
+}
+syncShow(); syncNow();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
