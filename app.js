@@ -156,6 +156,8 @@ function search(qs, filter) {
     if (filter === "loot" && it.kind !== "loot") continue;
     if (filter === "recipes" && it.kind !== "recipe") continue;
     if (filter === "places" && it.kind !== "zone") continue;
+    if (filter === "enemies" && it.kind !== "enemy") continue;
+    if (filter === "maps" && it.kind !== "zone" && it.kind !== "enemy") continue;
     const s = Math.max(score(it.hay, q), it.hay2 ? score(it.hay2, q) * 0.9 : 0);
     if (s) res.push([s + ({ loot: 25, recipe: 10, zone: 5 }[it.kind] || 0), it]);
   }
@@ -224,9 +226,19 @@ function whereShort(n) {
   const areas = [...new Set(d.l.map(([ai]) => AREAS[ai].n))];
   return areas.slice(0, 2).join(", ") + (areas.length > 2 ? "…" : "");
 }
+const RARE = window.RARE || [], RARE_BY = {}; for (const r of RARE) RARE_BY[nkey(r.n)] = r;
+const rareOf = n => RARE_BY[nkey(n)] || null;
+const huntEntries = n => S.log.filter(e => e.t === "hunt" && nkey(e.n) === nkey(n));
+const isHunted = n => huntEntries(n).length > 0;
+function toggleHunt(n) {
+  if (isHunted(n)) { if (!confirm(`Unmark ${n} as hunted?`)) return; removeEntries(huntEntries(n).map(e => e.id)); }
+  else { push({ t: "hunt", n }); toast(`Hunted ${n} ✓`); }
+  if (!$("#sheet").hidden) showEnemy(n);
+}
+const stars = k => "☆".repeat(k);
 function enemyCard(raw) {
-  const n = cleanEnemy(raw), url = enemyImg(n), w = whereShort(n);
-  return `<button class="enemy" data-enemy="${esc(n)}">
+  const n = cleanEnemy(raw), url = enemyImg(n), w = whereShort(n), rg = rareOf(n);
+  return `<button class="enemy${rg ? " rare" : ""}${rg && isHunted(n) ? " hunted" : ""}" data-enemy="${esc(n)}">${rg ? `<em>${isHunted(n) ? "✓" : rg.tro ? "🏆" : "★"}</em>` : ""}
     ${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="noimg">?</span>`}
     <span>${esc(raw.replace(/\[.*?\]/g, ""))}</span>${w ? `<small>${esc(w)}</small>` : ""}</button>`;
 }
@@ -253,11 +265,28 @@ function chestHtml([c, sp, gp, g, it, da]) {
     ${it.length ? `<div>${it.map(itemLink).join(" · ")}</div>` : (g ? "" : `<div class="dim">—</div>`)}
     ${da.length ? `<div class="da">💎 ${da.map(itemLink).join(" · ")}</div>` : ""}</div>`;
 }
+const mapImg = u => `<button class="mapimg" data-pic="${u}"><img src="${u}" alt="Map" loading="lazy" referrerpolicy="no-referrer"></button>`;
+const gallery = us => `<div class="gallery">${us.map(u => `<button data-pic="${u}"><img src="${u}" alt="Map" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div>`;
+function showPic(u) {
+  const v = document.createElement("div"); v.id = "viewer";
+  v.innerHTML = `<div class="vscroll"><img src="${u}" alt="Map" referrerpolicy="no-referrer"></div>
+    <div class="vbar"><button data-zoom>🔍 Zoom</button><button data-vclose>✕ Close</button></div>`;
+  document.body.appendChild(v);
+  const img = v.querySelector("img"); let z = 1;
+  v.onclick = e => {
+    if (e.target.closest("[data-vclose]")) return v.remove();
+    if (e.target.closest("[data-zoom]") || e.target === img) {
+      z = z >= 3 ? 1 : z + 1; img.style.width = z * 100 + "%";
+      v.querySelector("[data-zoom]").textContent = z >= 3 ? "🔍 Fit" : "🔍 Zoom";
+    }
+  };
+}
 function showArea(ai) {
   const a = AREAS[ai];
   const chests = a.zones.reduce((s, z) => s + z.ch.length, 0);
   let h = `<h3>🗺️ ${esc(a.n)}</h3><div class="sub">${a.zones.length} zones · ${chests} chests</div>`;
-  if (a.steam.length) h += `<div class="actions">${a.steam.map(([t, id]) => `<a class="btn" href="${GUIDE}#${id}" target="_blank" rel="noopener">📖 ${esc(a.steam.length > 1 ? t.replace(/^The Pharos at Ridorana /, "") : "Maps guide")}</a>`).join("")}</div>`;
+  const pics = [...a.zones.filter(z => z.img).map(z => z.img), ...(a.gal || [])];
+  if (pics.length) h += `<p class="hint">Maps (tap to zoom):</p>` + gallery(pics);
   h += `<h2>Zones</h2>` + a.zones.map((z, zi) => placeRow(ai, zi, [z.ch.length && `${z.ch.length} chests`, z.en.length && `${z.en.length} enemies`].filter(Boolean).join(" · ") || "—")).join("");
   if (a.en.length) h += `<h2>Also in this area</h2><div class="enemies">${a.en.map(enemyCard).join("")}</div>`;
   openSheet(h); $("#sheet").onclick = null;
@@ -266,8 +295,7 @@ function showZone(ai, zi) {
   if (zi < 0) return showArea(ai);
   const a = AREAS[ai], z = a.zones[zi];
   let h = `<h3>${esc(z.n)}</h3><div class="sub"><button class="lnk" data-zone="${ai}:-1">🗺️ ${esc(a.n)}</button></div><div class="actions">`;
-  if (z.img) h += `<a class="btn primary" href="${z.img}" target="_blank" rel="noopener">🗺️ Open map</a>`;
-  h += a.steam.map(([t, id]) => `<a class="btn" href="${GUIDE}#${id}" target="_blank" rel="noopener">📖 ${z.img ? "Guide" : "Maps guide"}${a.steam.length > 1 ? ": " + esc(t.replace(/^The Pharos at Ridorana /, "")) : ""}</a>`).join("") + `</div>`;
+  h += `</div>` + (z.img ? mapImg(z.img) : a.gal && a.gal.length ? `<p class="hint">Area maps (tap to zoom):</p>` + gallery(a.gal) : "");
   if (z.en.length) h += `<h2>Enemies here</h2><div class="enemies">${z.en.map(enemyCard).join("")}</div>`;
   if (z.ch.length) h += `<h2>Treasure (Zodiac Age)</h2><p class="hint">Chest # matches the map. 💎 = only with the Diamond Armlet equipped.</p>` + z.ch.map(chestHtml).join("");
   if (!z.en.length && !z.ch.length) h += `<p class="hint">No enemy or treasure data for this zone.</p>`;
@@ -275,9 +303,21 @@ function showZone(ai, zi) {
 }
 function showEnemy(n) {
   const d = enemyData(n), url = enemyImg(n), drops = DROPS[nkey(n)] || [];
+  const rg = rareOf(n);
   let h = `<div class="enemyTop">${url ? `<img src="${url}" alt="" referrerpolicy="no-referrer">` : ""}<div><h3>${esc(n)}</h3>
-    ${d && d.rg ? `<div class="sub">Rare game: ${esc(d.rg)}</div>` : ""}</div></div>`;
-  if (d) h += `<h2>Where it spawns</h2>` + d.l.map(([ai, zi]) => placeRow(ai, zi, zi >= 0 ? AREAS[ai].n : "whole area")).join("");
+    ${rg ? `<div class="sub">Rare game #${rg.num} · ${stars(rg.rk)}${rg.tro ? ` · 🏆 ${esc(rg.tro)}` : ""}</div>` : ""}</div></div>`;
+  if (rg) {
+    const hu = huntEntries(n)[0];
+    h += `<div class="rarebox"><p><b>How it appears:</b> ${esc(rg.req)}</p>${rg.it ? `<p><b>Notable loot:</b> ${esc(rg.it)}</p>` : ""}
+      ${rg.tro ? `<p class="hint">🏆 Trophy rare game: it only spawns once you've accepted the Hunt Club sidequest.</p>` : ""}</div>
+      <div class="actions"><button class="btn ${hu ? "" : "primary"}" data-hunt="${esc(n)}">${hu ? `✓ Hunted ${new Date(hu.ts).toLocaleDateString()} – undo` : "🎯 Mark as hunted"}</button></div>`;
+  }
+  const locs = rg && rg.l.length ? rg.l : d ? d.l : [];
+  if (locs.length) {
+    h += `<h2>Where it spawns</h2>` + locs.map(([ai, zi]) => placeRow(ai, zi, zi >= 0 ? AREAS[ai].n : "whole area")).join("");
+    const pic = locs.map(([ai, zi]) => zi >= 0 && AREAS[ai].zones[zi].img).find(Boolean);
+    if (pic) h += mapImg(pic);
+  }
   else h += `<p class="hint">No location data for this enemy.</p>`;
   if (drops.length) {
     const by = {}; for (const [l, how] of drops) (by[l] ||= []).push(HOW[how]);
@@ -297,7 +337,9 @@ function showItem(n) {
 // clicks inside any sheet that open another page
 $("#sheet").addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t || t.classList.contains("close")) return;
-  if (t.dataset.enemy) showEnemy(t.dataset.enemy);
+  if (t.dataset.pic) showPic(t.dataset.pic);
+  else if (t.dataset.hunt) toggleHunt(t.dataset.hunt);
+  else if (t.dataset.enemy) showEnemy(t.dataset.enemy);
   else if (t.dataset.zone) { const [ai, zi] = t.dataset.zone.split(":").map(Number); showZone(ai, zi); }
   else if (t.dataset.item) showItem(t.dataset.item);
   else if (t.dataset.loot) showLoot(t.dataset.loot);
@@ -312,7 +354,7 @@ for (const k of new Set([...Object.keys(TREASURE), ...Object.keys(ITEM_RECIPES)]
 function enemyRow(n) {
   const url = enemyImg(n);
   return `<button class="row" data-enemy="${esc(n)}"><span class="kind">${url ? `<img class="ico round" src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "👾"}</span>
-    <span class="main"><div class="t">${esc(n)}</div><div class="s">${esc(whereShort(n) || "enemy")}</div></span></button>`;
+    <span class="main"><div class="t">${esc(n)}${rareOf(n) ? ` <span class="rg">${isHunted(n) ? "✓ hunted" : rareOf(n).tro ? "🏆 trophy" : "★ rare"}</span>` : ""}</div><div class="s">${esc(whereShort(n) || "enemy")}</div></span></button>`;
 }
 function itemRow(n) {
   const p = (TREASURE[n] || []).length, r = (ITEM_RECIPES[n] || []).length;
@@ -326,11 +368,31 @@ function resultRow(it) {
   if (it.kind === "enemy") return enemyRow(it.key);
   return itemRow(it.key);
 }
+let huntFilter = "todo";
+function renderHunts() {
+  const el = $("#view-hunts"), q = norm($("#hq") ? $("#hq").value : "");
+  const done = RARE.filter(r => isHunted(r.n)).length, tro = RARE.filter(r => r.tro), troDone = tro.filter(r => isHunted(r.n)).length;
+  let list = RARE.filter(r => huntFilter === "all" || (huntFilter === "todo" && !isHunted(r.n)) || (huntFilter === "done" && isHunted(r.n)) || (huntFilter === "trophy" && r.tro));
+  if (q) list = list.filter(r => norm(r.n + " " + r.loc).includes(q));
+  const rows = list.map(r => {
+    const url = enemyImg(r.n), h = isHunted(r.n);
+    return `<button class="row${h ? " done" : ""}" data-enemy="${esc(r.n)}"><span class="kind">${url ? `<img class="ico round" src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "👾"}</span>
+      <span class="main"><div class="t">${h ? "✓ " : ""}#${r.num} ${esc(r.n)} <span class="rg">${stars(r.rk)}${r.tro ? " 🏆" : ""}</span></div>
+      <div class="s">${esc(r.loc)}</div></span></button>`;
+  }).join("");
+  const keepQ = $("#hq") ? $("#hq").value : "";
+  el.innerHTML = `<p class="hint"><b>${done}/${RARE.length}</b> rare game hunted · 🏆 <b>${troDone}/${tro.length}</b> trophy game</p>
+    <div class="chips" id="huntChips">${[["todo", "Not hunted"], ["all", "All"], ["trophy", "🏆 Trophy"], ["done", "✓ Hunted"]].map(([k, l]) => `<button data-hf="${k}" class="${huntFilter === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    <input id="hq" type="search" placeholder="Filter by name or place…" autocomplete="off" spellcheck="false" value="${esc(keepQ)}">
+    ${rows || `<p class="hint">Nothing here.</p>`}
+    <p class="hint">Tap one to see how it appears, its zone map, and to mark it hunted. ★ = rare game, 🏆 = trophy rare game (Hunt Club sidequest). Data: Final Fantasy Wiki.</p>`;
+  const hq = $("#hq"); hq.oninput = () => { const pos = hq.selectionStart; renderHunts(); const n = $("#hq"); n.focus(); n.setSelectionRange(pos, pos); };
+}
 function renderMaps() {
   const q = norm($("#mq").value), el = $("#mapsList");
   if (q) {
-    const res = search($("#mq").value, "places");
-    el.innerHTML = res.length ? res.map(resultRow).join("") : `<p class="hint">No area or zone matches.</p>`;
+    const res = search($("#mq").value, "maps");
+    el.innerHTML = res.length ? res.map(resultRow).join("") : `<p class="hint">No area, zone or enemy matches.</p>`;
     return;
   }
   el.innerHTML = AREAS.map((a, ai) => [a, ai]).sort((x, y) => x[0].n.localeCompare(y[0].n)).map(([a, ai]) => placeRow(ai, -1)).join("") +
@@ -342,7 +404,7 @@ let view = "find", filter = "all";
 function render() {
   const ready = RECIPES.filter(isReady);
   const rb = $("#readyBadge"); rb.hidden = !ready.length; rb.textContent = ready.length;
-  if (view === "find") renderFind(); else if (view === "bazaar") renderBazaar(); else if (view === "maps") renderMaps(); else renderLog();
+  if (view === "find") renderFind(); else if (view === "bazaar") renderBazaar(); else if (view === "maps") renderMaps(); else if (view === "hunts") renderHunts(); else renderLog();
 }
 
 function renderFind() {
@@ -405,6 +467,7 @@ function renderLog() {
     let txt;
     if (e.t === "sell") txt = `Sold <b>${e.q}× ${esc(e.loot)}</b>`;
     else if (e.t === "buy") txt = `Bought <b>${esc(REC_BY[e.r]?.n || e.r)}</b> (${esc(REC_BY[e.r]?.c || "")})`;
+    else if (e.t === "hunt") txt = `Hunted <b>${esc(e.n)}</b> 🎯`;
     else txt = `Seen in bazaar: <b>${esc(REC_BY[e.r]?.n || e.r)}</b>`;
     const fx = G.effects[i] || [];
     const extra = fx.length ? `<div class="s c-safe">Unlocked: ${fx.map(r => esc(r.n)).join(", ")}</div>` : "";
@@ -596,8 +659,10 @@ document.addEventListener("click", ev => {
   else if (t.dataset.zone) { const [ai, zi] = t.dataset.zone.split(":").map(Number); showZone(ai, zi); }
   else if (t.dataset.item) showItem(t.dataset.item);
   else if (t.dataset.v) { view = t.dataset.v; document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b === t));
-    for (const v of ["find", "bazaar", "maps", "log"]) $("#view-" + v).hidden = v !== view;
+    for (const v of ["find", "bazaar", "maps", "hunts", "log"]) $("#view-" + v).hidden = v !== view;
     $("#searchBar").hidden = view !== "find"; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.pic) showPic(t.dataset.pic);
+  else if (t.dataset.hf) { huntFilter = t.dataset.hf; renderHunts(); }
   else if (t.dataset.f) { filter = t.dataset.f; document.querySelectorAll("#chips button").forEach(b => b.classList.toggle("on", b === t)); render(); }
   else if (t.dataset.del !== undefined) {
     const i = +t.dataset.del, e = S.log[i];

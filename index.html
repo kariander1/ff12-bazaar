@@ -23,6 +23,7 @@
     <button data-f="all" class="on">All</button>
     <button data-f="loot">Loot</button>
     <button data-f="recipes">Recipes</button>
+    <button data-f="enemies">Enemies</button>
     <button data-f="places">Places</button>
   </div>
 </div>
@@ -31,9 +32,10 @@
   <section id="view-find"></section>
   <section id="view-bazaar" hidden></section>
   <section id="view-maps" hidden>
-    <input id="mq" type="search" placeholder="Search an area or zone…" autocomplete="off" spellcheck="false">
+    <input id="mq" type="search" placeholder="Search an area, zone or enemy…" autocomplete="off" spellcheck="false">
     <div id="mapsList"></div>
   </section>
+  <section id="view-hunts" hidden></section>
   <section id="view-log" hidden></section>
 </main>
 
@@ -41,6 +43,7 @@
   <button data-v="find" class="on"><b>🔎</b>Find</button>
   <button data-v="bazaar"><b>🛒</b>Bazaar<i id="readyBadge" hidden></i></button>
   <button data-v="maps"><b>🗺️</b>Maps</button>
+  <button data-v="hunts"><b>🎯</b>Hunts</button>
   <button data-v="log"><b>📜</b>Log</button>
 </nav>
 

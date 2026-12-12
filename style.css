@@ -19,7 +19,7 @@ h1 span { font-size: 12px; color: var(--dim); font-weight: 400; margin-left: 6px
 #q { width: 100%; padding: 12px 14px; font-size: 17px; border-radius: var(--r);
   border: 1px solid var(--line); background: var(--panel); color: var(--text); outline: none; }
 #q:focus { border-color: var(--gold); }
-#chips { display: flex; gap: 6px; margin-top: 8px; }
+#chips { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 #chips button, .pill { padding: 5px 12px; border-radius: 99px; background: var(--panel); border: 1px solid var(--line);
   font-size: 14px; color: var(--dim); }
 #chips button.on { background: var(--gold); color: #1b1b1b; border-color: var(--gold); }
@@ -182,3 +182,30 @@ a.btn { text-decoration: none; color: inherit; text-align: center; }
 #tokIn { width: 100%; padding: 12px 14px; font-size: 16px; border-radius: var(--r); border: 1px solid var(--line);
   background: var(--panel2); color: var(--text); margin: 6px 0; }
 ol.steps { padding-left: 20px; line-height: 1.5; } ol.steps a { color: var(--gold2); }
+
+/* map pictures */
+.mapimg { display: block; width: 100%; padding: 0; margin: 8px 0 12px; border-radius: 10px; overflow: hidden; background: #000; }
+.mapimg img { display: block; width: 100%; height: auto; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; margin: 6px 0 12px; }
+.gallery button { padding: 0; border-radius: 8px; overflow: hidden; background: #000; aspect-ratio: 1; }
+.gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#viewer { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; flex-direction: column; }
+#viewer .vscroll { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; }
+#viewer .vscroll img { width: 100%; height: auto; margin: auto; flex: none; }
+#viewer .vbar { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #111; }
+#viewer .vbar button { flex: 1; padding: 12px; border-radius: 10px; background: #2a2a2a; color: #fff; font-size: 16px; }
+/* rare game */
+.enemy { position: relative; }
+.enemy em { position: absolute; top: 4px; right: 6px; font-style: normal; font-size: 14px; color: var(--gold2); }
+.enemy.rare { outline: 1px solid #c9a24a66; }
+.enemy.hunted { opacity: .6; } .enemy.hunted em { color: #7fd38a; }
+.rg { font-size: 12px; color: var(--gold2); font-weight: 400; }
+.row.done { opacity: .55; }
+.rarebox { background: var(--panel2); border-radius: 10px; padding: 8px 12px; margin: 10px 0; font-size: 15px; }
+.rarebox p { margin: 4px 0; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.chips button { padding: 6px 12px; border-radius: 99px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+.chips button.on { background: var(--gold); color: #1b1408; border-color: var(--gold); }
+#hq { width: 100%; padding: 10px 14px; font-size: 16px; border-radius: var(--r); border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); margin: 4px 0 10px; }
+#tabs button { font-size: 11px; }
