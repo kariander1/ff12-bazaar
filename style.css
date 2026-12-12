@@ -230,3 +230,7 @@ ol.steps { padding-left: 20px; line-height: 1.5; } ol.steps a { color: var(--gol
 details.treasure { margin: 6px 0 10px; }
 details.treasure summary { cursor: pointer; padding: 10px 12px; background: var(--panel2); border-radius: 10px; font-size: 15px; }
 details.treasure[open] summary { margin-bottom: 6px; }
+
+#viewer .vcap { padding: calc(10px + env(safe-area-inset-top)) 14px 8px; color: var(--gold2); font-size: 15px; background: #111; text-align: center; }
+#viewer .vbar [data-prev], #viewer .vbar [data-next] { flex: 0 0 56px; font-size: 26px; padding: 6px; }
+#viewer .vbar button:disabled { opacity: .3; }

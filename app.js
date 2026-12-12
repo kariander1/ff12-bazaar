@@ -267,19 +267,49 @@ function chestHtml([c, sp, gp, g, it, da]) {
 }
 const mapImg = u => `<button class="mapimg" data-pic="${u}"><img src="${u}" alt="Map" loading="lazy" referrerpolicy="no-referrer"></button>`;
 const gallery = us => `<div class="gallery">${us.map(u => `<button data-pic="${u}"><img src="${u}" alt="Map" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div>`;
+/* Full-screen map viewer: swipe (or ‹ ›) through every map of the same area. */
+function areaPics(u) {
+  for (const a of AREAS) {
+    const list = [...a.zones.filter(z => z.img).map(z => [z.img, z.n]), ...(a.gal || []).map((g, i) => [g, `${a.n} map ${i + 1}`])];
+    if (list.some(([x]) => x === u)) return { area: a.n, list };
+  }
+  return { area: "", list: [[u, ""]] };
+}
 function showPic(u) {
+  document.getElementById("viewer")?.remove();
+  const { area, list } = areaPics(u);
+  let i = Math.max(0, list.findIndex(([x]) => x === u)), z = 1;
   const v = document.createElement("div"); v.id = "viewer";
-  v.innerHTML = `<div class="vscroll"><img src="${u}" alt="Map" referrerpolicy="no-referrer"></div>
-    <div class="vbar"><button data-zoom>🔍 Zoom</button><button data-vclose>✕ Close</button></div>`;
+  v.innerHTML = `<div class="vcap"></div><div class="vscroll"><img alt="Map" referrerpolicy="no-referrer"></div>
+    <div class="vbar"><button data-prev>‹</button><button data-zoom>🔍 Zoom</button><button data-vclose>✕ Close</button><button data-next>›</button></div>`;
   document.body.appendChild(v);
-  const img = v.querySelector("img"); let z = 1;
+  const img = v.querySelector("img"), sc = v.querySelector(".vscroll");
+  const show = () => {
+    z = 1; img.style.width = "100%"; img.src = list[i][0]; sc.scrollTo(0, 0);
+    v.querySelector(".vcap").textContent = `${list[i][1]}${area && list.length > 1 ? `  ·  ${i + 1}/${list.length}` : ""}`;
+    v.querySelector("[data-zoom]").textContent = "🔍 Zoom";
+    v.querySelector("[data-prev]").disabled = i === 0; v.querySelector("[data-next]").disabled = i === list.length - 1;
+    for (const k of [i - 1, i + 1]) if (list[k]) new Image().src = list[k][0];       // preload neighbours
+  };
+  const go = d => { const n = i + d; if (n >= 0 && n < list.length) { i = n; show(); } };
   v.onclick = e => {
     if (e.target.closest("[data-vclose]")) return v.remove();
+    if (e.target.closest("[data-prev]")) return go(-1);
+    if (e.target.closest("[data-next]")) return go(1);
     if (e.target.closest("[data-zoom]") || e.target === img) {
       z = z >= 3 ? 1 : z + 1; img.style.width = z * 100 + "%";
       v.querySelector("[data-zoom]").textContent = z >= 3 ? "🔍 Fit" : "🔍 Zoom";
     }
   };
+  let x0 = null, y0 = 0;
+  sc.addEventListener("touchstart", e => { if (z === 1 && e.touches.length === 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } else x0 = null; }, { passive: true });
+  sc.addEventListener("touchend", e => {
+    if (x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+  });
+  v.tabIndex = -1; v.focus();
+  v.addEventListener("keydown", e => { if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); else if (e.key === "Escape") { e.stopPropagation(); v.remove(); } });
+  show();
 }
 /* One page per area: every zone with its map, enemies and treasure. Opening a zone jumps to it. */
 function showArea(ai, focus = -1) {
@@ -300,7 +330,7 @@ function showArea(ai, focus = -1) {
   if (focus >= 0) {
     // maps above the zone load after the jump and push it down: keep it in place until the user scrolls
     let user = false; const sh = $("#sheet"), stop = () => user = true;
-    sh.addEventListener("touchstart", stop, { once: true }); sh.addEventListener("wheel", stop, { once: true });
+    for (const ev of ["touchstart", "wheel", "pointerdown", "keydown"]) sh.addEventListener(ev, stop, { once: true });
     for (let k = 0; k < focus; k++) document.querySelectorAll(`#zone-${k} img`).forEach(im => {
       im.loading = "eager"; im.addEventListener("load", () => { if (!user) jumpZone(focus); });
     });
