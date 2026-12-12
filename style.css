@@ -1,13 +1,20 @@
 :root {
-  --bg: #14161c; --panel: #1d2029; --panel2: #262a35; --line: #333846;
-  --text: #e8e6df; --dim: #9a9cab; --gold: #d9b45a; --gold2: #f1d58b;
-  --green: #5cc58a; --amber: #e8a23a; --red: #e06464; --blue: #6aa8e8;
+  /* Rabanastre sandstone ground, wiki-style FFXII steel-blue panels, terracotta + turquoise tile */
+  --bg: #e9d3a9; --ink: #2b1a0f; --ink2: #6e4b2c; --stone: #d8b884;
+  --panel: #23465a; --panel2: #2e5a70; --line: #3d6a80;
+  --text: #f5efe2; --dim: #a9cbd6; --gold: #c4572e; --gold2: #f3d9a4; --teal: #127c80; --sky: #b0e0e6;
+  --green: #74d6a0; --amber: #f2b44e; --red: #ff917c; --blue: #92cbf3;
   --r: 12px;
+  --title: "Cinzel", "Trajan Pro", Georgia, serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1f1812; --ink: #f0e0c2; --ink2: #c3a57f; --stone: #3a2c1f; color-scheme: dark; }
 }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html, body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.35 "Alegreya Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 header { display: flex; align-items: center; justify-content: space-between;
   padding: calc(10px + env(safe-area-inset-top)) 14px 6px; }
@@ -234,3 +241,90 @@ details.treasure[open] summary { margin-bottom: 6px; }
 #viewer .vcap { padding: calc(10px + env(safe-area-inset-top)) 14px 8px; color: var(--gold2); font-size: 15px; background: #111; text-align: center; }
 #viewer .vbar [data-prev], #viewer .vbar [data-next] { flex: 0 0 56px; font-size: 26px; padding: 6px; }
 #viewer .vbar button:disabled { opacity: .3; }
+
+/* ---------- theme: Rabanastre sandstone ---------- */
+body { background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%23000' fill-opacity='.035'%3E%3Ccircle cx='17' cy='23' r='1.4'/%3E%3Ccircle cx='83' cy='9' r='1'/%3E%3Ccircle cx='61' cy='71' r='1.6'/%3E%3Ccircle cx='103' cy='97' r='1.1'/%3E%3Ccircle cx='31' cy='101' r='1'/%3E%3C/g%3E%3C/svg%3E"); }
+header { background: var(--gold); color: #fbe8c8; padding-bottom: 12px; position: relative; margin-bottom: 14px;
+  box-shadow: inset 0 -2px 0 #0002; }
+header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -12px; height: 12px;
+  background: var(--teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cpath d='M12 1l5 5-5 5-5-5z' fill='%23e9d3a9'/%3E%3Cpath d='M0 6l1-1 1 1-1 1zM24 6l-1-1-1 1 1 1z' fill='%23f3d9a4'/%3E%3C/svg%3E") repeat-x center;
+  border-bottom: 2px solid #0b4f52; }
+h1 { font-family: var(--title); font-weight: 700; font-size: 26px; color: #fff2da; letter-spacing: .04em;
+  text-shadow: 0 2px 0 #7a2f12; }
+h1 span { font-family: "Alegreya Sans", sans-serif; color: #f6cfa9; font-size: 13px; letter-spacing: 0; text-shadow: none; }
+header .icon { color: #fff2da; }
+#syncState.bad { color: #ffe066; }
+#searchBar { background: var(--bg); padding-top: 10px; }
+#q, #mq, #hq { background: #fbf1dc; color: #2b1a0f; border: 2px solid var(--stone); border-radius: 16px 16px 6px 6px; }
+#q::placeholder, #mq::placeholder, #hq::placeholder { color: #8f6e4c; }
+#q:focus, #mq:focus, #hq:focus { border-color: var(--teal); box-shadow: 0 0 0 3px #127c8033; }
+@media (prefers-color-scheme: dark) { #q, #mq, #hq { background: #2c2219; color: #f3e4c8; } #q::placeholder, #mq::placeholder, #hq::placeholder { color: #a88a68; } }
+#chips button, .chips button { background: transparent; border: 1.5px solid var(--stone); color: var(--ink2); font-weight: 500; }
+#chips button.on, .chips button.on { background: var(--teal); border-color: var(--teal); color: #eafbf9; }
+main h2, main .hint, main > section > p { color: var(--ink2); }
+main h2 { font-family: var(--title); font-size: 15px; text-transform: none; letter-spacing: .03em; color: var(--ink); }
+main .cat > summary { color: var(--ink2); } main .cat[open] > summary { color: var(--ink); }
+main .lnk { color: var(--gold); } main .lnk.small { color: var(--ink2); }
+main .hint b { color: var(--ink); }
+
+/* steel-blue panels, like the wiki's FFXII infoboxes */
+.row, .log, .enemy, #toast, #menu { color: var(--text); }
+.row, .log { background: linear-gradient(180deg, #2c4d62, var(--panel)); border: 1px solid #1a3646;
+  border-radius: 14px 14px 6px 6px; box-shadow: 0 2px 0 #0000001f, inset 0 1px 0 #ffffff14; }
+.row:active { background: var(--panel2); }
+.row .t { font-weight: 700; }
+.row .s, .row .side, .log .s, .log .x { color: var(--dim); }
+.kind { color: var(--sky); }
+.enemy { background: linear-gradient(180deg, #3e4758, #29485a); border: 1px solid #1a3646; }
+.enemy img, .enemy .noimg, .enemyTop img { background: #e9d3a9; }
+.count { background: #1a3646; color: var(--gold2); }
+
+#sheetBack { background: #2b1a0fb0; }
+#sheet { background: linear-gradient(180deg, #3e4758 0, #29485a 220px, #23465a); color: var(--text);
+  border-top: 4px solid var(--gold); box-shadow: 0 -12px 40px #2b1a0f99; }
+#sheet::before { content: ""; display: block; height: 8px; margin: -8px -16px 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8'%3E%3Cpath d='M12 0l4 4-4 4-4-4z' fill='%23127c80'/%3E%3C/svg%3E") repeat-x center; }
+#sheet .sheetTop { background: #3e4758; }
+#sheet h3 { font-family: var(--title); font-weight: 700; font-size: 23px; color: var(--gold2); letter-spacing: .02em; }
+#sheet h2 { color: var(--sky); font-family: var(--title); text-transform: none; letter-spacing: .03em; font-size: 15px;
+  border-bottom: 1px solid #ffffff22; padding-bottom: 4px; }
+#sheet .sub, #sheet .hint { color: var(--dim); }
+#sheet .close { background: var(--gold); color: #fff2da; box-shadow: 0 2px 8px #0006; }
+#sheet .grab { background: #ffffff40; }
+.advice, .box, .chest, .rarebox, .spoil, details.treasure summary { background: #1c3a4b; }
+.advice { border-radius: 4px 12px 12px 4px; }
+.warn { background: #4a3218; color: #fbe6c6; } .good { background: #173a2c; }
+.zjump { background: #29485a; }
+.zjump button { background: #1c3a4b; border-color: #ffffff22; color: var(--dim); }
+.zjump button.on, #sheet .chips button.on { background: var(--gold2); border-color: var(--gold2); color: #2b1a0f; }
+#sheet .chips button { color: var(--dim); border-color: #ffffff33; }
+.zone .zname { font-family: var(--title); color: var(--gold2); }
+.lnk { color: var(--gold2); }
+.btn { background: #1c3a4b; color: var(--text); border: 1px solid #ffffff1f; }
+.btn.primary, .go { background: var(--gold); color: #fff3e0; border-color: #8e3a1a; box-shadow: 0 2px 0 #7a2f12; }
+.go:disabled { box-shadow: none; }
+.step, .quick button { background: #1c3a4b; color: var(--text); }
+.qty { background: #fbf1dc; color: #2b1a0f; border-color: var(--stone); }
+.badge { letter-spacing: .02em; }
+.b-ready { background: var(--green); color: #0d2a1a; }
+.b-bought { background: #1a3646; color: var(--dim); }
+#tokIn, textarea { background: #fbf1dc; color: #2b1a0f; border-color: var(--stone); }
+.mapimg { border: 3px solid #1a3646; box-shadow: 0 2px 0 #0002; }
+.enemy.rare { outline: 1.5px solid var(--gold2); }
+.enemy em, .rg { color: var(--gold2); }
+main .rg { color: var(--gold); }
+
+#menu { background: #23465a; border-color: #1a3646; }
+#menu button:active { background: #2e5a70; }
+#toast { background: #2b1a0f; border-color: #6e4b2c; color: #f5e6c8; }
+#toast button { color: #ffcf8a; }
+
+#tabs { background: #2b1a0f; border-top: 3px solid var(--teal); backdrop-filter: none; }
+#tabs button { color: #c9ad86; font-weight: 500; }
+#tabs button svg { display: block; width: 24px; height: 24px; margin: 0 auto 2px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+#tabs button.on { color: #7fe0d8; }
+#tabs button.on svg { stroke-width: 2.2; }
+#readyBadge { background: var(--green); color: #0d2a1a; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { #sheet { animation: none; } }
