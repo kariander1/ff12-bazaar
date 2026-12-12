@@ -7,7 +7,9 @@ def slug(s): return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 loot = []
 for l in sorted(L, key=lambda x: x["n"]):
     src = {k: l[k] for k in ("drop", "mono", "steal", "poach", "reward") if l[k] and l[k] != "N/A"}
-    loot.append({"n": l["n"], "p": l["p"], "src": src})
+    m = re.match(r"(Fire|Ice|Storm|Water|Wind|Earth|Dark|Holy) (Stone|Magicite|Crystal)$", l["n"])
+    ic = ({"Storm": "Thunder"}.get(m.group(1), m.group(1))) if m else "Loot"
+    loot.append({"n": l["n"], "p": l["p"], "src": src, "i": ic})
 CAT_ICON = {"Swords": "Swords", "Greatswords": "Greatsword", "Katana": "Katana", "Ninja Swords": "Ninja_Sword",
             "Spears": "Spear", "Poles": "Pole", "Daggers": "Dagger", "Staves": "Staff", "Items": "Item_Icon_1",
             "Loot": "Loot", "Key Items": "Key_Item"}

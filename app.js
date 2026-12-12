@@ -142,7 +142,7 @@ function search(qs, filter) {
     if (filter === "loot" && it.kind !== "loot") continue;
     if (filter === "recipes" && it.kind !== "recipe") continue;
     const s = Math.max(score(it.hay, q), it.hay2 ? score(it.hay2, q) * 0.9 : 0);
-    if (s) res.push([s + (it.kind === "loot" ? 1 : 0), it]);
+    if (s) res.push([s + (it.kind === "loot" ? 25 : 0), it]);
   }
   return res.sort((a, b) => b[0] - a[0]).slice(0, 60).map(x => x[1]);
 }
@@ -158,7 +158,7 @@ function lootRow(name) {
   const sub = a.k === "need" ? `Sell ${a.need} more · ${uses.length} recipe${uses.length > 1 ? "s" : ""}`
     : uses.length ? `${a.head} · ${uses.length} recipe${uses.length > 1 ? "s" : ""}` : a.head;
   return `<button class="row" data-loot="${esc(name)}">
-    <span class="dot bg-${a.k}"></span>
+    <span class="dot bg-${a.k}"></span><span class="kind">${lootIcon(name)}</span>
     <span class="main"><div class="t">${esc(name)}</div><div class="s">${esc(sub)}</div></span>
     <span class="side">${l ? gil(l.p) : ""}<br><span class="count" title="sold">${G.c(name)}</span></span>
   </button>`;
@@ -182,6 +182,7 @@ const itemsHtml = r => r.items.map(([n, q, k]) => `<span class="it">${icon(k, "i
 const CAT_ICON = {};
 for (const r of RECIPES) CAT_ICON[r.cat] ||= r.items[0][2];
 CAT_ICON["Heavy Armor and Shields"] = "Armor";
+const lootIcon = (n, cls) => icon(LOOT_BY[n]?.i || "Loot", cls);
 function catIcon(c) { return icon(CAT_ICON[c]); }
 
 /* Enemy pictures for the "where to get it" list. Names keep their notes, lookups drop them. */
@@ -223,7 +224,7 @@ function renderFind() {
     const need = {};
     for (const r of goals) for (const [n, m] of missing(r)) need[n] = Math.max(need[n] || 0, m);
     h += `<div class="box">` + Object.entries(need).map(([n, m]) =>
-      `<button class="ing" data-loot="${esc(n)}"><span class="nm">${esc(n)}</span><span class="am">need ${m}</span></button>`).join("") + `</div>`;
+      `<button class="ing" data-loot="${esc(n)}"><span class="nm">${lootIcon(n, "ico sm")}${esc(n)}</span><span class="am">need ${m}</span></button>`).join("") + `</div>`;
   }
   const recent = [...new Set(S.log.filter(e => e.t === "sell").map(e => e.loot).reverse())].slice(0, 8);
   if (recent.length) h += `<h2>Recently sold</h2>` + recent.map(lootRow).join("");
@@ -282,7 +283,7 @@ function showLoot(name) {
   const sug = a.need || 1;
   const quick = [...new Set([1, 2, 3, 5, 10, a.need].filter(Boolean))].sort((x, y) => x - y);
   const srcNames = { drop: "Drop", mono: "Monograph drop", steal: "Steal", poach: "Poach", reward: "Reward" };
-  let h = `<h3>${esc(name)}</h3><div class="sub">Sells for ${gil(l.p)} · sold so far: <span class="count">${G.c(name)}</span></div>
+  let h = `<h3>${lootIcon(name)} ${esc(name)}</h3><div class="sub">Sells for ${gil(l.p)} · sold so far: <span class="count">${G.c(name)}</span></div>
     <div class="advice ${a.k}"><b class="c-${a.k}">${esc(a.head)}</b>${esc(a.text)}</div>
     <div class="seller"><button class="step" data-step="-1">−</button><input class="qty" id="qty" type="number" inputmode="numeric" min="1" max="99" value="${sug}">
       <button class="step" data-step="1">+</button><button class="go" id="sellGo">Sell</button></div>
@@ -316,7 +317,7 @@ function showRecipe(id) {
     <div class="gives">${r.items.map(([n, q, k]) => `<div>${icon(k)}<b>${esc(n)}</b>${q > 1 ? ` ×${q}` : ""}</div>`).join("")}</div>`;
   h += `<div class="box">` + r.ing.map(([n, a]) => {
     const c = G.c(n), ok = c >= a || ready;
-    return `<button class="ing" data-loot="${esc(n)}"><span class="nm">${esc(n)}</span><span class="am ${ok ? "ok" : ""}">${ready ? "✓" : `${Math.min(c, a)}/${a}`}</span></button>`;
+    return `<button class="ing" data-loot="${esc(n)}"><span class="nm">${lootIcon(n, "ico sm")}${esc(n)}</span><span class="am ${ok ? "ok" : ""}">${ready ? "✓" : `${Math.min(c, a)}/${a}`}</span></button>`;
   }).join("") + `</div>`;
   if (!ready && !bought) {
     const m = missing(r);
