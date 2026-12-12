@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>FFXII Bazaar Tracker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Bazaar <span>FFXII · Zodiac Age</span></h1>
+  <button id="menuBtn" class="icon" aria-label="Menu">☰</button>
+</header>
+
+<div id="searchBar">
+  <input id="q" type="search" placeholder="Search loot, recipe or reward…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div id="chips">
+    <button data-f="all" class="on">All</button>
+    <button data-f="loot">Loot</button>
+    <button data-f="recipes">Recipes</button>
+  </div>
+</div>
+
+<main>
+  <section id="view-find"></section>
+  <section id="view-bazaar" hidden></section>
+  <section id="view-log" hidden></section>
+</main>
+
+<nav id="tabs">
+  <button data-v="find" class="on"><b>🔎</b>Find</button>
+  <button data-v="bazaar"><b>🛒</b>Bazaar<i id="readyBadge" hidden></i></button>
+  <button data-v="log"><b>📜</b>Log</button>
+</nav>
+
+<div id="sheetBack" hidden></div>
+<div id="sheet" hidden></div>
+<div id="toast" hidden></div>
+
+<div id="menu" hidden>
+  <button data-a="export">⬇️ Export backup (file)</button>
+  <button data-a="copy">📋 Copy backup to clipboard</button>
+  <button data-a="import">⬆️ Import backup…</button>
+  <button data-a="help">❔ How the Bazaar works</button>
+  <button data-a="reset" class="danger">🗑 Reset all data</button>
+</div>
+<input id="importFile" type="file" accept="application/json,.json" hidden>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
