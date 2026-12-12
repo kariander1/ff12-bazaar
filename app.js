@@ -312,6 +312,16 @@ function showEnemy(n) {
       ${rg.tro ? `<p class="hint">🏆 Trophy rare game: it only spawns once you've accepted the Hunt Club sidequest.</p>` : ""}</div>
       <div class="actions"><button class="btn ${hu ? "" : "primary"}" data-hunt="${esc(n)}">${hu ? `✓ Hunted ${new Date(hu.ts).toLocaleDateString()} – undo` : "🎯 Mark as hunted"}</button></div>`;
   }
+  const sp = d && d.sp;
+  if (sp && (sp.s.length || sp.d.length || sp.p.length)) {
+    for (const [k, title] of [["s", "🫳 Steal"], ["d", "💀 Drop"], ["p", "🎯 Poach"]]) {
+      const list = sp[k]; if (!list.length) continue;
+      h += `<h2>${title}${k === "d" ? ` <span class="rg">base rates</span>` : ""}</h2><div class="spoils">` + list.map(([pct, n]) => spoilRow(pct, n)).join("") + `</div>`;
+    }
+  } else if (drops.length) {
+    const by = {}; for (const [l, how] of drops) (by[l] ||= []).push(HOW[how]);
+    h += `<h2>Loot</h2>` + Object.entries(by).map(([l, hs]) => lootRow(l).replace('<div class="s">', `<div class="s">${hs.join(", ")} · `)).join("");
+  }
   const locs = rg && rg.l.length ? rg.l : d ? d.l : [];
   if (locs.length) {
     h += `<h2>Where it spawns</h2>` + locs.map(([ai, zi]) => placeRow(ai, zi, zi >= 0 ? AREAS[ai].n : "whole area")).join("");
@@ -319,12 +329,19 @@ function showEnemy(n) {
     if (pic) h += mapImg(pic);
   }
   else h += `<p class="hint">No location data for this enemy.</p>`;
-  if (drops.length) {
-    const by = {}; for (const [l, how] of drops) (by[l] ||= []).push(HOW[how]);
-    h += `<h2>Loot</h2>` + Object.entries(by).map(([l, hs]) => lootRow(l).replace('<div class="s">', `<div class="s">${hs.join(", ")} · `)).join("");
-  }
   h += `<div class="actions"><a class="btn" href="https://finalfantasy.fandom.com/wiki/${encodeURIComponent((d && d.p) || n)}" target="_blank" rel="noopener">Wiki page</a></div>`;
   openSheet(h); $("#sheet").onclick = null;
+}
+function spoilRow(pct, n) {
+  if (LOOT_BY[n]) {
+    const a = advise(n);
+    const sub = a.k === "need" ? `sell ${a.need} more` : a.head.toLowerCase();
+    return `<button class="spoil" data-loot="${esc(n)}"><span class="pct">${esc(pct)}</span><span class="dot bg-${a.k}"></span>${lootIcon(n, "sm")}
+      <span class="sn">${esc(n)}</span><span class="sv">${esc(sub)}</span></button>`;
+  }
+  const link = TREASURE[n] || ITEM_RECIPES[n];
+  return `<${link ? `button data-item="${esc(n)}"` : "div"} class="spoil"><span class="pct">${esc(pct)}</span><span class="dot"></span>
+    <span class="sn">${esc(n)}</span><span class="sv">${ITEM_RECIPES[n] ? "also in Bazaar" : ""}</span></${link ? "button" : "div"}>`;
 }
 function showItem(n) {
   if (LOOT_BY[n]) return showLoot(n);

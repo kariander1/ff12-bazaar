@@ -189,6 +189,10 @@ for name, e in W["enemies"].items():
     enemies[name] = {"p": e["page"], "l": locs, "rg": e["rg"] if e.get("rg") and e["rg"] != "N/A" else ""}
     for ai, j in locs:
         (out[ai]["zones"][j]["en"] if j >= 0 else out[ai]["en"]).append(name)
+SPOILS = json.loads((here / "spoils.json").read_text(encoding="utf-8"))
+for name, e in enemies.items():
+    sp = SPOILS.get(e["p"])
+    if sp: e["sp"] = {"s": sp["steal"], "d": sp["drop"], "p": sp["poach"]}
 RARE_IN = json.loads((here / "raregame.json").read_text(encoding="utf-8"))
 nk = lambda x: re.sub(r"[^a-z0-9]", "", x.lower())
 EN_BY = {nk(k): k for k in enemies}
@@ -206,10 +210,13 @@ for r in RARE_IN:
     if not locs: runplaced.append(r["n"])
     if key is None:                                               # not in the enemy list: add it
         key = r["n"]; enemies[key] = {"p": r["page"], "l": locs, "rg": ""}
+        sp = SPOILS.get(r["page"])
+        if sp: enemies[key]["sp"] = {"s": sp["steal"], "d": sp["drop"], "p": sp["poach"]}
     for ai, j in locs:
         lst = out[ai]["zones"][j]["en"] if j >= 0 else out[ai]["en"]
         if key not in lst: lst.append(key)
     rare.append({"num": r["num"], "n": key, "tro": r["tro"], "rk": r["rk"], "loc": r["loc"], "req": r["req"], "it": r["it"], "l": locs})
+print("enemies with spoils:", sum(1 for e in enemies.values() if e.get("sp")), "of", len(enemies))
 print("rare game:", len(rare), "trophy:", sum(1 for r in rare if r["tro"]), "unplaced:", runplaced)
 for a in out:
     for z in a["zones"]: z["en"] = sorted(set(z["en"]))
