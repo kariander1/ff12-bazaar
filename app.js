@@ -281,26 +281,40 @@ function showPic(u) {
     }
   };
 }
-function showArea(ai) {
+/* One page per area: every zone with its map, enemies and treasure. Opening a zone jumps to it. */
+function showArea(ai, focus = -1) {
   const a = AREAS[ai];
   const chests = a.zones.reduce((s, z) => s + z.ch.length, 0);
   let h = `<h3>🗺️ ${esc(a.n)}</h3><div class="sub">${a.zones.length} zones · ${chests} chests</div>`;
-  const pics = [...a.zones.filter(z => z.img).map(z => z.img), ...(a.gal || [])];
-  if (pics.length) h += `<p class="hint">Maps (tap to zoom):</p>` + gallery(pics);
-  h += `<h2>Zones</h2>` + a.zones.map((z, zi) => placeRow(ai, zi, [z.ch.length && `${z.ch.length} chests`, z.en.length && `${z.en.length} enemies`].filter(Boolean).join(" · ") || "—")).join("");
+  if (a.zones.length > 1) h += `<div class="zjump">${a.zones.map((z, zi) => `<button data-jump="${zi}" class="${zi === focus ? "on" : ""}">${esc(z.n)}</button>`).join("")}</div>`;
+  if (a.gal && a.gal.length) h += `<p class="hint">Area maps (tap to zoom):</p>` + gallery(a.gal);
+  h += a.zones.map((z, zi) => `<section class="zone" id="zone-${zi}"><h2 class="zname">${esc(z.n)}
+      <span class="rg">${[z.ch.length && `${z.ch.length} chests`, z.en.length && `${z.en.length} enemies`].filter(Boolean).join(" · ")}</span></h2>
+    ${z.img ? mapImg(z.img) : ""}
+    ${z.en.length ? `<div class="enemies">${z.en.map(enemyCard).join("")}</div>` : ""}
+    ${z.ch.length ? `<details class="treasure"${zi === focus ? " open" : ""}><summary>💰 Treasure – ${z.ch.length} chest${z.ch.length > 1 ? "s" : ""}</summary>
+      <p class="hint">Chest # matches the map. 💎 = only with the Diamond Armlet equipped.</p>${z.ch.map(chestHtml).join("")}</details>` : ""}
+    ${!z.en.length && !z.ch.length && !z.img ? `<p class="hint">No map, enemy or treasure data for this zone.</p>` : ""}</section>`).join("");
   if (a.en.length) h += `<h2>Also in this area</h2><div class="enemies">${a.en.map(enemyCard).join("")}</div>`;
   openSheet(h); $("#sheet").onclick = null;
+  if (focus >= 0) {
+    // maps above the zone load after the jump and push it down: keep it in place until the user scrolls
+    let user = false; const sh = $("#sheet"), stop = () => user = true;
+    sh.addEventListener("touchstart", stop, { once: true }); sh.addEventListener("wheel", stop, { once: true });
+    for (let k = 0; k < focus; k++) document.querySelectorAll(`#zone-${k} img`).forEach(im => {
+      im.loading = "eager"; im.addEventListener("load", () => { if (!user) jumpZone(focus); });
+    });
+    jumpZone(focus);
+  }
 }
-function showZone(ai, zi) {
-  if (zi < 0) return showArea(ai);
-  const a = AREAS[ai], z = a.zones[zi];
-  let h = `<h3>${esc(z.n)}</h3><div class="sub"><button class="lnk" data-zone="${ai}:-1">🗺️ ${esc(a.n)}</button></div><div class="actions">`;
-  h += `</div>` + (z.img ? mapImg(z.img) : a.gal && a.gal.length ? `<p class="hint">Area maps (tap to zoom):</p>` + gallery(a.gal) : "");
-  if (z.en.length) h += `<h2>Enemies here</h2><div class="enemies">${z.en.map(enemyCard).join("")}</div>`;
-  if (z.ch.length) h += `<h2>Treasure (Zodiac Age)</h2><p class="hint">Chest # matches the map. 💎 = only with the Diamond Armlet equipped.</p>` + z.ch.map(chestHtml).join("");
-  if (!z.en.length && !z.ch.length) h += `<p class="hint">No enemy or treasure data for this zone.</p>`;
-  openSheet(h); $("#sheet").onclick = null;
+function jumpZone(zi) {
+  const sh = $("#sheet"), el = $("#zone-" + zi); if (!el) return;
+  const top = el.getBoundingClientRect().top - sh.getBoundingClientRect().top + sh.scrollTop - ($(".zjump") ? $(".zjump").offsetHeight + 50 : 50);
+  sh.scrollTo({ top, behavior: "auto" });
+  document.querySelectorAll(".zjump button").forEach(b => b.classList.toggle("on", +b.dataset.jump === zi));
+  const on = document.querySelector(".zjump button.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
 }
+const showZone = (ai, zi) => showArea(ai, zi);
 function showEnemy(n) {
   const d = enemyData(n), url = enemyImg(n), drops = DROPS[nkey(n)] || [];
   const rg = rareOf(n);
@@ -355,6 +369,7 @@ function showItem(n) {
 $("#sheet").addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t || t.classList.contains("close")) return;
   if (t.dataset.pic) showPic(t.dataset.pic);
+  else if (t.dataset.jump) jumpZone(+t.dataset.jump);
   else if (t.dataset.hunt) toggleHunt(t.dataset.hunt);
   else if (t.dataset.enemy) showEnemy(t.dataset.enemy);
   else if (t.dataset.zone) { const [ai, zi] = t.dataset.zone.split(":").map(Number); showZone(ai, zi); }
