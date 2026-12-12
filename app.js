@@ -167,7 +167,7 @@ function recipeRow(r) {
   const p = progress(r), ready = isReady(r), bought = isBought(r);
   const badges = (ready ? `<span class="badge b-ready">Ready</span>` : "")
     + (bought ? `<span class="badge b-bought">Bought</span>` : "")
-    + (r.rep ? `<span class="badge b-rep">Repeat</span>` : "")
+    + (r.rep ? `<span class="badge b-rep">Repeat${G.bought.get(r.id) ? " · bought ×" + G.bought.get(r.id) : ""}</span>` : "")
     + (starred(r) ? `<span class="b-star">★</span>` : "");
   return `<button class="row" data-rec="${r.id}">
     <span class="kind">${catIcon(r.cat)}</span>
@@ -226,9 +226,13 @@ function renderFind() {
 function renderBazaar() {
   const el = $("#view-bazaar");
   const ready = RECIPES.filter(isReady);
-  let h = `<h2>Ready to buy (${ready.length})</h2>` + (ready.length ? ready.map(recipeRow).join("") : `<p class="hint">Nothing unlocked yet.</p>`);
+  const bought = RECIPES.filter(r => G.bought.has(r.id));
+  const total = RECIPES.filter(r => !r.rep).length, boughtOnce = bought.filter(r => !r.rep).length;
+  let h = `<p class="hint">Listed ${ready.length} · Bought ${boughtOnce}/${total} one-time items${bought.some(r => r.rep) ? " (+ repeatables)" : ""}</p>`;
+  h += `<h2>Listed in the Bazaar – ready to buy (${ready.length})</h2>` + (ready.length ? ready.map(recipeRow).join("") : `<p class="hint">Nothing listed yet.</p>`);
   const close = RECIPES.filter(r => !isReady(r) && !isBought(r) && progress(r) > 0).sort((a, b) => progress(b) - progress(a));
   if (close.length) h += `<h2>In progress</h2>` + close.map(recipeRow).join("");
+  if (bought.length) h += `<details class="cat"><summary><span>✅ Bought</span><span>${bought.length}</span></summary>${bought.map(recipeRow).join("")}</details>`;
   const cats = {};
   for (const r of RECIPES) (cats[r.cat] ||= []).push(r);
   h += `<h2>All recipes by type</h2>`;
@@ -317,8 +321,8 @@ function showRecipe(id) {
   h += `<div class="actions">
     <button class="btn" id="starBtn">${starred(r) ? "★ Goal" : "☆ Set as goal"}</button>
     ${ready ? `<button class="btn primary" id="buyBtn">I bought it</button>` : ""}
-    ${!ready && !bought ? `<button class="btn" id="seenBtn">I see it in the Bazaar</button>` : ""}
-    ${bought && r.rep ? "" : ""}
+    ${!ready && !bought ? `<button class="btn" id="seenBtn">It's listed in the Bazaar</button>` : ""}
+    ${!ready && !bought ? `<button class="btn" id="buyBtn">I already bought it</button>` : ""}
   </div>`;
   openSheet(h);
   $("#sheet").onclick = ev => {
@@ -334,6 +338,7 @@ function showRecipe(id) {
 function confirmBuy(r) {
   const imp = buyImpact(r);
   let h = `<h3>Buy ${esc(r.n)}?</h3><div class="sub">${esc(r.c)} · ${gil(r.cost)}</div>`;
+  if (!isReady(r)) h += `<p class="hint">Your records don't show it as listed yet – marking it bought anyway (e.g. you bought it before using this app).</p>`;
   if (imp.length) {
     h += `<div class="warn"><b>Wait – buying resets these counts to 0:</b><ul>` +
       imp.map(x => `<li><b>${esc(x.n)}</b> (${x.cnt} sold) – <b>${esc(x.o.n)}</b> is at ${Math.min(x.cnt, x.a)}/${x.a} and not unlocked yet.
