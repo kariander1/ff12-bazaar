@@ -17,23 +17,29 @@
 </header>
 
 <div id="searchBar">
-  <input id="q" type="search" placeholder="Search loot, recipe or reward…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <input id="q" type="search" placeholder="Search loot, item, enemy or place…" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div id="chips">
     <button data-f="all" class="on">All</button>
     <button data-f="loot">Loot</button>
     <button data-f="recipes">Recipes</button>
+    <button data-f="places">Places</button>
   </div>
 </div>
 
 <main>
   <section id="view-find"></section>
   <section id="view-bazaar" hidden></section>
+  <section id="view-maps" hidden>
+    <input id="mq" type="search" placeholder="Search an area or zone…" autocomplete="off" spellcheck="false">
+    <div id="mapsList"></div>
+  </section>
   <section id="view-log" hidden></section>
 </main>
 
 <nav id="tabs">
   <button data-v="find" class="on"><b>🔎</b>Find</button>
   <button data-v="bazaar"><b>🛒</b>Bazaar<i id="readyBadge" hidden></i></button>
+  <button data-v="maps"><b>🗺️</b>Maps</button>
   <button data-v="log"><b>📜</b>Log</button>
 </nav>
 
@@ -51,6 +57,7 @@
 <input id="importFile" type="file" accept="application/json,.json" hidden>
 
 <script src="data.js"></script>
+<script src="maps.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

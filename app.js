@@ -131,6 +131,7 @@ function score(hay, q) {
   if (hay.startsWith(q)) return 80;
   if ((" " + hay).includes(" " + q)) return 60;
   if (hay.includes(q)) return 40;
+  if (hay.replace(/ /g, "").includes(q.replace(/ /g, ""))) return 35;   // "wild snake" -> Wildsnake
   // initials / subsequence ("hgf" -> hell gate's flame)
   let i = 0; for (const ch of hay) if (ch === q[i]) i++;
   return i === q.length && q.length >= 3 ? 15 : 0;
@@ -141,8 +142,9 @@ function search(qs, filter) {
   for (const it of IDX) {
     if (filter === "loot" && it.kind !== "loot") continue;
     if (filter === "recipes" && it.kind !== "recipe") continue;
+    if (filter === "places" && it.kind !== "zone") continue;
     const s = Math.max(score(it.hay, q), it.hay2 ? score(it.hay2, q) * 0.9 : 0);
-    if (s) res.push([s + (it.kind === "loot" ? 25 : 0), it]);
+    if (s) res.push([s + ({ loot: 25, recipe: 10, zone: 5 }[it.kind] || 0), it]);
   }
   return res.sort((a, b) => b[0] - a[0]).slice(0, 60).map(x => x[1]);
 }
@@ -185,15 +187,141 @@ CAT_ICON["Heavy Armor and Shields"] = "Armor";
 const lootIcon = (n, cls) => icon(LOOT_BY[n]?.i || "Loot", cls);
 function catIcon(c) { return icon(CAT_ICON[c]); }
 
-/* Enemy pictures for the "where to get it" list. Names keep their notes, lookups drop them. */
-function enemyCards(text) {
-  const parts = text.split(/[;,]\s*/).map(s => s.trim()).filter(Boolean);
-  return `<div class="enemies">` + parts.map(p => {
-    const key = p.replace(/\[.*?\]/g, "").replace(/\s*\(.*?\)/g, "").trim();
-    const url = window.ENEMY_IMG[key];
-    return `<a class="enemy" href="https://finalfantasy.fandom.com/wiki/Special:Search?query=${encodeURIComponent(key + " Final Fantasy XII")}" target="_blank" rel="noopener">
-      ${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="noimg">?</span>`}<span>${esc(p)}</span></a>`;
-  }).join("") + `</div>`;
+/* ---------- maps: areas, zones, enemies, treasure ---------- */
+const AREAS = window.AREAS || [], ENEMIES = window.ENEMIES || {};
+const GUIDE = "https://steamcommunity.com/sharedfiles/filedetails/?id=1292596668";
+const nkey = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const cleanEnemy = s => s.replace(/\[.*?\]/g, "").replace(/\s*\(.*?\)/g, "").trim();
+const ENEMY_BY = {}; for (const k in ENEMIES) ENEMY_BY[nkey(k)] = k;
+const IMG_BY = {}; for (const k in window.ENEMY_IMG) IMG_BY[nkey(k)] = window.ENEMY_IMG[k];
+const enemyData = n => ENEMIES[ENEMY_BY[nkey(n)]] || null;
+const enemyImg = n => IMG_BY[nkey(n)] || "";
+const TREASURE = {};                    // item -> [{ai, zi, c, sp, da}]
+AREAS.forEach((a, ai) => a.zones.forEach((z, zi) => z.ch.forEach(([c, sp, gp, g, it, da]) => {
+  for (const n of it) (TREASURE[n] ||= []).push({ ai, zi, c, sp, da: false });
+  for (const n of da) (TREASURE[n] ||= []).push({ ai, zi, c, sp, da: true });
+})));
+const DROPS = {};                       // nkey(enemy) -> [[loot, how]]
+for (const l of LOOT) for (const [how, txt] of Object.entries(l.src)) if (how !== "reward")
+  for (const p of txt.split(/[;,]\s*/)) { const e = cleanEnemy(p); if (e) (DROPS[nkey(e)] ||= []).push([l.n, how]); }
+const HOW = { drop: "Drop", mono: "Monograph", steal: "Steal", poach: "Poach" };
+const placeName = (ai, zi) => zi >= 0 ? `${AREAS[ai].zones[zi].n}` : AREAS[ai].n;
+function whereShort(n) {
+  const d = enemyData(n); if (!d) return "";
+  const areas = [...new Set(d.l.map(([ai]) => AREAS[ai].n))];
+  return areas.slice(0, 2).join(", ") + (areas.length > 2 ? "…" : "");
+}
+function enemyCard(raw) {
+  const n = cleanEnemy(raw), url = enemyImg(n), w = whereShort(n);
+  return `<button class="enemy" data-enemy="${esc(n)}">
+    ${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="noimg">?</span>`}
+    <span>${esc(raw.replace(/\[.*?\]/g, ""))}</span>${w ? `<small>${esc(w)}</small>` : ""}</button>`;
+}
+function enemyCards(text) { return `<div class="enemies">` + text.split(/[;,]\s*/).map(s => s.trim()).filter(Boolean).map(enemyCard).join("") + `</div>`; }
+const itemLink = n => LOOT_BY[n] ? `<button class="lnk" data-loot="${esc(n)}">${esc(n)}</button>`
+  : TREASURE[n] || ITEM_RECIPES[n] ? `<button class="lnk" data-item="${esc(n)}">${esc(n)}</button>` : esc(n);
+const ITEM_RECIPES = {};                 // bazaar contents -> recipes
+for (const r of RECIPES) for (const [n] of r.items) (ITEM_RECIPES[n] ||= []).push(r);
+function placeRow(ai, zi, extra) {
+  const a = AREAS[ai], z = zi >= 0 ? a.zones[zi] : null;
+  const sub = z ? a.n : `${a.zones.length} zones · ${a.zones.reduce((s, z) => s + z.ch.length, 0)} chests`;
+  return `<button class="row" data-zone="${ai}:${zi}"><span class="kind">🗺️</span>
+    <span class="main"><div class="t">${esc(z ? z.n : a.n)}</div><div class="s">${esc(extra || sub)}</div></span>
+    <span class="side">${z && z.img ? "map" : ""}</span></button>`;
+}
+function treasurePlaces(n, max = 99) {
+  const list = TREASURE[n] || [];
+  const rows = list.slice(0, max).map(p => placeRow(p.ai, p.zi, `${AREAS[p.ai].n} · chest #${p.c} · ${p.sp} spawn${p.da ? " · 💎 Diamond Armlet only" : ""}`)).join("");
+  return rows + (list.length > max ? `<button class="lnk more" data-item="${esc(n)}">+${list.length - max} more…</button>` : "");
+}
+function chestHtml([c, sp, gp, g, it, da]) {
+  const gil = g ? `${gp} gil (${esc(g)})` : "";
+  return `<div class="chest"><div class="ch-h"><b>#${esc(c)}</b><span>${esc(sp)} spawn</span>${gil ? `<span>${gil}</span>` : ""}</div>
+    ${it.length ? `<div>${it.map(itemLink).join(" · ")}</div>` : (g ? "" : `<div class="dim">—</div>`)}
+    ${da.length ? `<div class="da">💎 ${da.map(itemLink).join(" · ")}</div>` : ""}</div>`;
+}
+function showArea(ai) {
+  const a = AREAS[ai];
+  const chests = a.zones.reduce((s, z) => s + z.ch.length, 0);
+  let h = `<h3>🗺️ ${esc(a.n)}</h3><div class="sub">${a.zones.length} zones · ${chests} chests</div>`;
+  if (a.steam.length) h += `<div class="actions">${a.steam.map(([t, id]) => `<a class="btn" href="${GUIDE}#${id}" target="_blank" rel="noopener">📖 ${esc(a.steam.length > 1 ? t.replace(/^The Pharos at Ridorana /, "") : "Maps guide")}</a>`).join("")}</div>`;
+  h += `<h2>Zones</h2>` + a.zones.map((z, zi) => placeRow(ai, zi, [z.ch.length && `${z.ch.length} chests`, z.en.length && `${z.en.length} enemies`].filter(Boolean).join(" · ") || "—")).join("");
+  if (a.en.length) h += `<h2>Also in this area</h2><div class="enemies">${a.en.map(enemyCard).join("")}</div>`;
+  openSheet(h); $("#sheet").onclick = null;
+}
+function showZone(ai, zi) {
+  if (zi < 0) return showArea(ai);
+  const a = AREAS[ai], z = a.zones[zi];
+  let h = `<h3>${esc(z.n)}</h3><div class="sub"><button class="lnk" data-zone="${ai}:-1">🗺️ ${esc(a.n)}</button></div><div class="actions">`;
+  if (z.img) h += `<a class="btn primary" href="${z.img}" target="_blank" rel="noopener">🗺️ Open map</a>`;
+  h += a.steam.map(([t, id]) => `<a class="btn" href="${GUIDE}#${id}" target="_blank" rel="noopener">📖 ${z.img ? "Guide" : "Maps guide"}${a.steam.length > 1 ? ": " + esc(t.replace(/^The Pharos at Ridorana /, "")) : ""}</a>`).join("") + `</div>`;
+  if (z.en.length) h += `<h2>Enemies here</h2><div class="enemies">${z.en.map(enemyCard).join("")}</div>`;
+  if (z.ch.length) h += `<h2>Treasure (Zodiac Age)</h2><p class="hint">Chest # matches the map. 💎 = only with the Diamond Armlet equipped.</p>` + z.ch.map(chestHtml).join("");
+  if (!z.en.length && !z.ch.length) h += `<p class="hint">No enemy or treasure data for this zone.</p>`;
+  openSheet(h); $("#sheet").onclick = null;
+}
+function showEnemy(n) {
+  const d = enemyData(n), url = enemyImg(n), drops = DROPS[nkey(n)] || [];
+  let h = `<div class="enemyTop">${url ? `<img src="${url}" alt="" referrerpolicy="no-referrer">` : ""}<div><h3>${esc(n)}</h3>
+    ${d && d.rg ? `<div class="sub">Rare game: ${esc(d.rg)}</div>` : ""}</div></div>`;
+  if (d) h += `<h2>Where it spawns</h2>` + d.l.map(([ai, zi]) => placeRow(ai, zi, zi >= 0 ? AREAS[ai].n : "whole area")).join("");
+  else h += `<p class="hint">No location data for this enemy.</p>`;
+  if (drops.length) {
+    const by = {}; for (const [l, how] of drops) (by[l] ||= []).push(HOW[how]);
+    h += `<h2>Loot</h2>` + Object.entries(by).map(([l, hs]) => lootRow(l).replace('<div class="s">', `<div class="s">${hs.join(", ")} · `)).join("");
+  }
+  h += `<div class="actions"><a class="btn" href="https://finalfantasy.fandom.com/wiki/${encodeURIComponent((d && d.p) || n)}" target="_blank" rel="noopener">Wiki page</a></div>`;
+  openSheet(h); $("#sheet").onclick = null;
+}
+function showItem(n) {
+  if (LOOT_BY[n]) return showLoot(n);
+  const recs = ITEM_RECIPES[n] || [], places = TREASURE[n] || [];
+  let h = `<h3>${esc(n)}</h3><div class="sub">${places.length} chest${places.length === 1 ? "" : "s"}${recs.length ? ` · in the Bazaar` : ""}</div>`;
+  if (recs.length) h += `<h2>Bazaar</h2>` + recs.map(recipeRow).join("");
+  if (places.length) h += `<h2>Found in treasure</h2>` + treasurePlaces(n);
+  openSheet(h); $("#sheet").onclick = null;
+}
+// clicks inside any sheet that open another page
+$("#sheet").addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t || t.classList.contains("close")) return;
+  if (t.dataset.enemy) showEnemy(t.dataset.enemy);
+  else if (t.dataset.zone) { const [ai, zi] = t.dataset.zone.split(":").map(Number); showZone(ai, zi); }
+  else if (t.dataset.item) showItem(t.dataset.item);
+  else if (t.dataset.loot) showLoot(t.dataset.loot);
+  else if (t.dataset.rec) showRecipe(t.dataset.rec);
+});
+AREAS.forEach((a, ai) => {
+  IDX.push({ kind: "zone", key: ai + ":-1", hay: norm(a.n) });
+  a.zones.forEach((z, zi) => IDX.push({ kind: "zone", key: ai + ":" + zi, hay: norm(z.n), hay2: norm(a.n) }));
+});
+for (const k of new Set([...Object.keys(ENEMIES), ...Object.keys(window.ENEMY_IMG)])) IDX.push({ kind: "enemy", key: k, hay: norm(k) });
+for (const k of new Set([...Object.keys(TREASURE), ...Object.keys(ITEM_RECIPES)])) if (!LOOT_BY[k]) IDX.push({ kind: "item", key: k, hay: norm(k) });
+function enemyRow(n) {
+  const url = enemyImg(n);
+  return `<button class="row" data-enemy="${esc(n)}"><span class="kind">${url ? `<img class="ico round" src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "👾"}</span>
+    <span class="main"><div class="t">${esc(n)}</div><div class="s">${esc(whereShort(n) || "enemy")}</div></span></button>`;
+}
+function itemRow(n) {
+  const p = (TREASURE[n] || []).length, r = (ITEM_RECIPES[n] || []).length;
+  return `<button class="row" data-item="${esc(n)}"><span class="kind">📦</span><span class="main"><div class="t">${esc(n)}</div>
+    <div class="s">${[p && `${p} chest${p > 1 ? "s" : ""}`, r && "Bazaar"].filter(Boolean).join(" · ")}</div></span></button>`;
+}
+function resultRow(it) {
+  if (it.kind === "loot") return lootRow(it.key);
+  if (it.kind === "recipe") return recipeRow(REC_BY[it.key]);
+  if (it.kind === "zone") { const [ai, zi] = it.key.split(":").map(Number); return placeRow(ai, zi); }
+  if (it.kind === "enemy") return enemyRow(it.key);
+  return itemRow(it.key);
+}
+function renderMaps() {
+  const q = norm($("#mq").value), el = $("#mapsList");
+  if (q) {
+    const res = search($("#mq").value, "places");
+    el.innerHTML = res.length ? res.map(resultRow).join("") : `<p class="hint">No area or zone matches.</p>`;
+    return;
+  }
+  el.innerHTML = AREAS.map((a, ai) => [a, ai]).sort((x, y) => x[0].n.localeCompare(y[0].n)).map(([a, ai]) => placeRow(ai, -1)).join("") +
+    `<p class="hint">Treasure and enemy data: Final Fantasy Wiki. Map pictures: “Maps and Chests Guide” by Tirpitz721 on Steam (opens the guide's picture).</p>`;
 }
 
 /* ---------- views ---------- */
@@ -201,7 +329,7 @@ let view = "find", filter = "all";
 function render() {
   const ready = RECIPES.filter(isReady);
   const rb = $("#readyBadge"); rb.hidden = !ready.length; rb.textContent = ready.length;
-  if (view === "find") renderFind(); else if (view === "bazaar") renderBazaar(); else renderLog();
+  if (view === "find") renderFind(); else if (view === "bazaar") renderBazaar(); else if (view === "maps") renderMaps(); else renderLog();
 }
 
 function renderFind() {
@@ -210,7 +338,7 @@ function renderFind() {
   if (norm(q)) {
     const res = search(q, filter);
     el.innerHTML = res.length
-      ? res.map(it => it.kind === "loot" ? lootRow(it.key) : recipeRow(REC_BY[it.key])).join("")
+      ? res.map(resultRow).join("")
       : `<p class="hint">Nothing matches “${esc(q)}”.</p>`;
     return;
   }
@@ -311,6 +439,7 @@ function showLoot(name) {
   const src = Object.entries(l.src || {});
   if (src.length) h += `<h2>Where to get it</h2>` + src.map(([k, v]) =>
     k === "reward" ? `<p class="src"><b>${srcNames[k]}:</b> ${esc(v)}</p>` : `<p class="src"><b>${srcNames[k]}</b></p>${enemyCards(v)}`).join("");
+  if (TREASURE[name]) h += `<h2>Found in treasure (${TREASURE[name].length})</h2>` + treasurePlaces(name, 8);
   openSheet(h);
   const qty = $("#qty");
   $("#sheet").onclick = ev => {
@@ -318,7 +447,6 @@ function showLoot(name) {
     if (t.dataset.step) qty.value = Math.max(1, Math.min(99, (+qty.value || 0) + +t.dataset.step));
     else if (t.dataset.setq) qty.value = t.dataset.setq;
     else if (t.id === "sellGo") sell(name, Math.max(1, Math.min(99, +qty.value || 1)));
-    else if (t.dataset.rec) showRecipe(t.dataset.rec);
   };
 }
 
@@ -327,7 +455,7 @@ function showRecipe(id) {
   const ready = isReady(r), bought = isBought(r);
   const status = bought ? `<span class="badge b-bought">Bought</span>` : ready ? `<span class="badge b-ready">Ready to buy</span>` : "";
   let h = `<h3>${esc(r.n)}${status}</h3><div class="sub">${esc(r.cat)} · ${gil(r.cost)}${r.rep ? ` · <span class="badge b-rep">Repeatable</span>` : ""}</div>
-    <div class="gives">${r.items.map(([n, q, k]) => `<div>${icon(k)}<b>${esc(n)}</b>${q > 1 ? ` ×${q}` : ""}</div>`).join("")}</div>`;
+    <div class="gives">${r.items.map(([n, q, k]) => `<div>${icon(k)}<b>${esc(n)}</b>${q > 1 ? ` ×${q}` : ""}${TREASURE[n] ? ` <button class="lnk small" data-item="${esc(n)}">· also in ${TREASURE[n].length} chest${TREASURE[n].length > 1 ? "s" : ""}</button>` : ""}</div>`).join("")}</div>`;
   h += `<div class="box">` + r.ing.map(([n, a]) => {
     const c = G.c(n), ok = c >= a || ready;
     return `<button class="ing" data-loot="${esc(n)}"><span class="nm">${lootIcon(n, "ico sm")}${esc(n)}</span><span class="am ${ok ? "ok" : ""}">${ready ? "✓" : `${Math.min(c, a)}/${a}`}</span></button>`;
@@ -354,9 +482,7 @@ function showRecipe(id) {
     const t = ev.target.closest("button"); if (!t) return;
     if (t.id === "starBtn") { S.stars = starred(r) ? S.stars.filter(x => x !== r.id) : [...S.stars, r.id]; save(); render(); showRecipe(id); }
     else if (t.id === "buyBtn") confirmBuy(r);
-    else if (t.id === "seenBtn") { push({ t: "seen", r: r.id }); toast(`Marked ${r.n} as available`); showRecipe(id); }
-    else if (t.dataset.loot) showLoot(t.dataset.loot);
-    else if (t.dataset.rec) showRecipe(t.dataset.rec);
+    else if (t.id === "seenBtn") { push({ t: "seen", r: r.id }); toast(`Marked ${r.n} as listed`); showRecipe(id); }
   };
 }
 
@@ -448,8 +574,11 @@ document.addEventListener("click", ev => {
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.loot) showLoot(t.dataset.loot);
   else if (t.dataset.rec) showRecipe(t.dataset.rec);
+  else if (t.dataset.enemy) showEnemy(t.dataset.enemy);
+  else if (t.dataset.zone) { const [ai, zi] = t.dataset.zone.split(":").map(Number); showZone(ai, zi); }
+  else if (t.dataset.item) showItem(t.dataset.item);
   else if (t.dataset.v) { view = t.dataset.v; document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b === t));
-    for (const v of ["find", "bazaar", "log"]) $("#view-" + v).hidden = v !== view;
+    for (const v of ["find", "bazaar", "maps", "log"]) $("#view-" + v).hidden = v !== view;
     $("#searchBar").hidden = view !== "find"; render(); window.scrollTo(0, 0); }
   else if (t.dataset.f) { filter = t.dataset.f; document.querySelectorAll("#chips button").forEach(b => b.classList.toggle("on", b === t)); render(); }
   else if (t.dataset.del !== undefined) {
@@ -461,6 +590,7 @@ document.addEventListener("click", ev => {
 });
 $("#sheetBack").onclick = closeSheet;
 $("#q").addEventListener("input", render);
+$("#mq").addEventListener("input", renderMaps);
 $("#q").addEventListener("keydown", e => {
   if (e.key === "Enter") { const first = $("#view-find .row"); if (first) first.click(); }
 });

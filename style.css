@@ -156,3 +156,22 @@ textarea { width: 100%; min-height: 120px; background: var(--bg); color: var(--t
   main, #searchBar, header { max-width: 720px; margin-left: auto; margin-right: auto; }
   #sheet { max-width: 720px; margin: 0 auto; }
 }
+
+/* maps */
+#mq { width: 100%; padding: 12px 14px; font-size: 17px; border-radius: var(--r); border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); outline: none; margin: 8px 0 10px; }
+#mq:focus { border-color: var(--gold); }
+.lnk { color: var(--gold2); text-decoration: underline; text-underline-offset: 2px; padding: 0; }
+.lnk.small { font-size: 13px; color: var(--dim); }
+.lnk.more { display: block; margin: 6px 4px 10px; }
+.chest { background: var(--panel2); border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; font-size: 15px; }
+.chest .ch-h { display: flex; gap: 12px; color: var(--dim); font-size: 13px; margin-bottom: 3px; }
+.chest .ch-h b { color: var(--gold2); font-size: 14px; }
+.chest .da { color: #b9d7ff; font-size: 14px; margin-top: 3px; }
+.chest .dim { color: var(--dim); }
+.enemy { border: 0; cursor: pointer; }
+.enemy small { color: var(--dim); font-size: 11px; }
+.enemyTop { display: flex; gap: 12px; align-items: center; padding-right: 40px; }
+.enemyTop img { width: 110px; height: 110px; object-fit: contain; background: #0003; border-radius: 10px; flex: none; }
+a.btn { text-decoration: none; color: inherit; text-align: center; }
+.ico.round { width: 28px; height: 28px; border-radius: 6px; background: #0003; }

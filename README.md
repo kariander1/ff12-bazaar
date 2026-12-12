@@ -8,7 +8,13 @@ unlocks in the Bazaar.
 - Each loot gets a label: **sell N more**, **safe to sell**, **buy first**, or **keep**.
 - Warns before a purchase that would reset shared loot (and lets you use the "same loot for two
   recipes" trick on purpose).
+- **Maps:** every area and zone with its Zodiac Age treasure chests and the enemies that spawn there;
+  tap an enemy to see where it lives and what it drops, or a loot/item to see which chests hold it.
+  "Open map" shows the zone's picture from the Steam *Maps and Chests Guide* by Tirpitz721
+  (chest numbers match).
 - Works offline once opened; data stays in your browser. Export/import backups from the ☰ menu.
 
 Data: [Final Fantasy Wiki](https://finalfantasy.fandom.com/wiki/Bazaar_(Final_Fantasy_XII)) (CC-BY-SA),
-Zodiac Age Bazaar and Loot tables, in `data/`. Rebuild `data.js` with `python data/build.py`.
+Zodiac Age Bazaar, Loot, location treasure tables and enemy locations, in `data/`.
+Map pictures are linked from the [Maps and Chests Guide](https://steamcommunity.com/sharedfiles/filedetails/?id=1292596668)
+by Tirpitz721 (not copied). Rebuild with `python data/build.py` and `python data/build_maps.py`.
