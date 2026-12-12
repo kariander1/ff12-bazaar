@@ -83,7 +83,11 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var
   box-shadow: 0 -10px 40px #000a; animation: up .18s ease-out; }
 @keyframes up { from { transform: translateY(40px); opacity: .4; } }
 #sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 10px; }
-#sheet h3 { margin: 0; font-size: 21px; color: var(--gold2); }
+#sheet .sheetTop { position: sticky; top: -8px; z-index: 2; background: var(--panel); margin: -8px -16px 0; padding: 8px 16px 0;
+  height: 30px; }
+#sheet .close { position: absolute; right: 8px; top: 4px; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--panel2); font-size: 18px; color: var(--text); box-shadow: 0 2px 8px #0006; }
+#sheet h3 { margin: 0; padding-right: 44px; font-size: 21px; color: var(--gold2); }
 #sheet .sub { color: var(--dim); font-size: 14px; margin-top: 2px; }
 .advice { margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: var(--panel2); font-size: 15px;
   border-left: 4px solid var(--line); }

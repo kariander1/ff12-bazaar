@@ -273,8 +273,21 @@ function renderLog() {
 }
 
 /* ---------- sheets ---------- */
-function openSheet(html) { $("#toast").hidden = true; $("#sheet").innerHTML = `<div class="grab"></div>` + html; $("#sheet").hidden = false; $("#sheetBack").hidden = false; $("#sheet").scrollTop = 0; }
-function closeSheet() { $("#sheet").hidden = true; $("#sheetBack").hidden = true; }
+/* A sheet adds one history entry, so the phone's Back button / swipe-back closes it. */
+let sheetOpen = false;
+function openSheet(html) {
+  $("#toast").hidden = true;
+  $("#sheet").innerHTML = `<div class="sheetTop"><div class="grab"></div><button class="close" aria-label="Close">✕</button></div>` + html;
+  $("#sheet").hidden = false; $("#sheetBack").hidden = false; $("#sheet").scrollTop = 0;
+  if (!sheetOpen) { sheetOpen = true; history.pushState({ sheet: 1 }, ""); }
+}
+function hideSheet() { sheetOpen = false; $("#sheet").hidden = true; $("#sheetBack").hidden = true; }
+function closeSheet() {
+  if (!sheetOpen) return;
+  if (history.state && history.state.sheet) history.back(); else hideSheet();
+}
+window.addEventListener("popstate", () => { if (sheetOpen) hideSheet(); });
+$("#sheet").addEventListener("click", e => { if (e.target.closest(".close")) { e.stopPropagation(); closeSheet(); } }, true);
 
 function showLoot(name) {
   const l = LOOT_BY[name] || { n: name, p: 0, src: {} };
