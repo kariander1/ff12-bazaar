@@ -759,7 +759,7 @@ function mergeState(a, b) {
 }
 const sig = st => JSON.stringify([st.log.map(e => e.id), [...st.del].sort(), st.stars, st.starsAt]);
 async function gh(path, opt = {}) {
-  const r = await fetch("https://api.github.com" + path, { ...opt, headers: { Authorization: "Bearer " + SYNC.token,
+  const r = await fetch("https://api.github.com" + path, { cache: "no-store", ...opt, headers: { Authorization: "Bearer " + SYNC.token,
     Accept: "application/vnd.github+json", "Content-Type": "application/json" } });
   if (r.status === 401) throw new Error("GitHub rejected the token (expired or revoked?)");
   if (r.status === 404 && path.startsWith("/gists/")) throw Object.assign(new Error("gist gone"), { gone: true });
@@ -769,8 +769,8 @@ async function gh(path, opt = {}) {
 async function findOrCreateGist() {
   for (let page = 1; page <= 5; page++) {
     const list = await gh(`/gists?per_page=100&page=${page}`);
-    const hit = list.find(g => g.files && g.files[GIST_FILE]);
-    if (hit) return hit.id;
+    const hits = list.filter(g => g.files && g.files[GIST_FILE]).sort((x, y) => (x.created_at < y.created_at ? -1 : 1));
+    if (hits.length) return hits[0].id; // oldest one, so every device picks the same gist
     if (list.length < 100) break;
   }
   const body = JSON.stringify({ app: "ff12-bazaar", log: [], del: [], stars: [], starsAt: 0 });
@@ -788,7 +788,7 @@ async function syncNow() {
     catch (e) { if (!e.gone) throw e; SYNC.gist = await findOrCreateGist(); saveSync(); g = await gh("/gists/" + SYNC.gist); }
     const f = g.files[GIST_FILE];
     let remote = { log: [], del: [], stars: [], starsAt: 0 };
-    if (f) { const txt = f.truncated ? await (await fetch(f.raw_url)).text() : f.content; try { remote = JSON.parse(txt) || remote; } catch (e) {} }
+    if (f) { const txt = f.truncated ? await (await fetch(f.raw_url, { cache: "no-store" })).text() : f.content; try { remote = JSON.parse(txt) || remote; } catch (e) {} }
     const merged = mergeState(S, remote);
     if (sig(merged) !== sig({ del: [], starsAt: 0, stars: [], ...S })) {
       Object.assign(S, merged); localStorage.setItem(KEY, JSON.stringify(S)); G = replay(S.log); render();
@@ -814,8 +814,8 @@ function syncShow() {
 function showSync(refresh) {
   const ago = SYNC.at ? new Date(SYNC.at).toLocaleString() : "never";
   const h = SYNC.token ? `<div id="syncSheet"><h3>☁️ Sync across devices</h3>
-    <p>${syncBusy ? "Syncing…" : syncErr ? `<b class="c-keep">Problem:</b> ${esc(syncErr)}` : `<b class="c-safe">On.</b> Last synced ${esc(ago)}.`}</p>
-    <p class="hint">Your records are kept in a private gist on your GitHub account and merged automatically when the app opens and after each change. Entries added on two devices offline are both kept.</p>
+    <p>${syncBusy ? "Syncing…" : syncErr ? `<b class="c-keep">Problem:</b> ${esc(syncErr)}` : `<b class="c-safe">On.</b> Last synced ${esc(ago)}.`}${SYNC.gist ? `<br><span class="hint">Sync ID: <b>${esc(SYNC.gist.slice(0, 6))}</b> – should match on every device</span>` : ""}</p>
+    <p class="hint">Your records are kept in a private gist on your GitHub account and merged automatically when the app opens, every 30 s while it is open, and after each change. Entries added on two devices offline are both kept.</p>
     <div class="actions"><button class="btn primary" id="syncGo">Sync now</button>
     ${SYNC.gist ? `<a class="btn" href="https://gist.github.com/${esc(SYNC.gist)}" target="_blank" rel="noopener">View gist</a>` : ""}</div>
     <div class="actions"><button class="btn" id="syncOff">Turn off on this device</button></div></div>`
@@ -843,3 +843,4 @@ function showSync(refresh) {
 }
 syncShow(); syncNow();
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
+setInterval(() => { if (document.visibilityState === "visible") syncNow(); }, 30000); // pick up other devices' changes while open
